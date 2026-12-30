@@ -19,8 +19,11 @@ data class PebbleMotionConfig(
     val reduceMotion: Boolean = false,
     val speedMultiplier: Float = 1.0f,
     val hapticsEnabled: Boolean = true,
+    val museEyeTracking: Boolean = true,
+    val museBlink: Boolean = true,
 ) {
-    fun duration(baseMs: Int): Int = if (reduceMotion) 90 else (baseMs / speedMultiplier.coerceIn(0.4f, 2.5f)).toInt().coerceAtLeast(60)
+    fun duration(baseMs: Int): Int =
+        if (reduceMotion) 90 else (baseMs / speedMultiplier.coerceIn(0.4f, 2.5f)).toInt().coerceAtLeast(60)
 }
 
 object PebbleSpacing {
@@ -30,7 +33,7 @@ object PebbleSpacing {
     val GutterLg = 16.dp
     val GutterXl = 24.dp
     val Section = 28.dp
-    val PageMargin = 24.dp
+    val PageMargin = 20.dp
 }
 
 val PebbleShapes = Shapes(
@@ -61,6 +64,9 @@ fun PebbleIconsTheme(
     accentTint: AccentTint = AccentTint.COBALT,
     animationSpeed: Float = 1.0f,
     hapticsEnabled: Boolean = true,
+    reduceMotionOverride: Boolean = false,
+    museEyeTracking: Boolean = true,
+    museBlink: Boolean = true,
     content: @Composable () -> Unit,
 ) {
     val systemDark = isSystemInDarkTheme()
@@ -84,11 +90,13 @@ fun PebbleIconsTheme(
     val colors = remember(useDark, accentTint) {
         (if (useDark) DarkPebbleColors else LightPebbleColors).withAccent(accentTint)
     }
-    val motion = remember(systemReduceMotion, animationSpeed, hapticsEnabled) {
+    val motion = remember(systemReduceMotion, reduceMotionOverride, animationSpeed, hapticsEnabled, museEyeTracking, museBlink) {
         PebbleMotionConfig(
-            reduceMotion = systemReduceMotion,
+            reduceMotion = systemReduceMotion || reduceMotionOverride,
             speedMultiplier = animationSpeed,
             hapticsEnabled = hapticsEnabled,
+            museEyeTracking = museEyeTracking,
+            museBlink = museBlink,
         )
     }
 

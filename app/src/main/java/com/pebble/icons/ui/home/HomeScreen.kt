@@ -134,7 +134,7 @@ fun HomeScreen(
                             verticalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
                             Text(
-                                text = "PEBB TIP",
+                                text = "MUSE TIP",
                                 style = MaterialTheme.typography.labelSmall,
                                 color = colors.primary,
                             )
@@ -142,9 +142,9 @@ fun HomeScreen(
                                 text = uiState.tipBanner ?: if (uiState.unmatchedApps.isNotEmpty()) {
                                     "${uiState.unmatchedApps.size} installed apps are still unthemed. Match them in one tap!"
                                 } else if (customStyles.isNotEmpty()) {
-                                    "All ${uiState.installedApps.size} apps are covered. Ready to pin or export!"
+                                    "All ${uiState.installedApps.size} apps are covered. Ready to export a signed APK!"
                                 } else {
-                                    "Tap Pebb for studio tips, or start styling any app below."
+                                    "Tap MUSE for studio tips, or start styling any app below."
                                 },
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = colors.onSurface,
@@ -335,7 +335,7 @@ fun HomeScreen(
                 color = colors.surfaceContainer,
             ) {
                 Text(
-                    text = "v1.0",
+                    text = "v2.0",
                     style = MonoSmStyle,
                     color = colors.onSurfaceVariant,
                     modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),

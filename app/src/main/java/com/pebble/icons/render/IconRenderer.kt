@@ -245,9 +245,21 @@ object IconRenderer {
         val colors = parseColorsCsv(style.backdropColorsCsv)
         val inset = if (style.backdropType == "TRANSPARENT") size * 0.06f else size * 0.08f
         val rect = RectF(inset, inset, size - inset, size - inset)
-        // Soft natural pebble radius used only as the backing canvas (not a user shape selector).
-        val radius = rect.width() * 0.27f
-        val cardPath = Path().apply { addRoundRect(rect, radius, radius, Path.Direction.CW) }
+        val radius = when (style.shapeType) {
+            "ROUNDED" -> rect.width() * 0.20f
+            "CIRCLE" -> rect.width() * 0.5f
+            "TEARDROP" -> rect.width() * 0.5f
+            else -> rect.width() * 0.29f // PEBBLE / ORIGINAL
+        }
+        val cardPath = Path().apply {
+            if (style.shapeType == "TEARDROP") {
+                val r = rect.width() * 0.5f
+                val corner = rect.width() * 0.12f
+                addRoundRect(rect, floatArrayOf(r, r, r, r, corner, corner, r, r), Path.Direction.CW)
+            } else {
+                addRoundRect(rect, radius, radius, Path.Direction.CW)
+            }
+        }
 
         if (monochromeOnly) {
             drawGlyphContent(
@@ -275,7 +287,7 @@ object IconRenderer {
             if (style.backdropType != "TRANSPARENT") {
                 canvas.save()
                 canvas.translate(0f, size * 0.03f)
-                canvas.drawRoundRect(rect, radius, radius, shadowPaint)
+                canvas.drawPath(cardPath, shadowPaint)
                 canvas.restore()
             }
         }

@@ -30,8 +30,23 @@ interface IconStyleDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertAll(styles: List<IconStyle>)
 
+    @Query("UPDATE icon_styles SET isFavorite = :favorite WHERE packageName = :packageName")
+    suspend fun setFavorite(packageName: String, favorite: Boolean)
+
+    @Query("UPDATE icon_styles SET isFavorite = :favorite WHERE packageName IN (:packages)")
+    suspend fun setFavorites(packages: List<String>, favorite: Boolean)
+
+    @Query("UPDATE icon_styles SET appLabel = :newLabel, updatedAtMs = :ts WHERE packageName = :packageName")
+    suspend fun rename(packageName: String, newLabel: String, ts: Long = System.currentTimeMillis())
+
+    @Query("UPDATE icon_styles SET category = :category, updatedAtMs = :ts WHERE packageName = :packageName")
+    suspend fun setCategory(packageName: String, category: String, ts: Long = System.currentTimeMillis())
+
     @Query("DELETE FROM icon_styles WHERE packageName = :packageName")
     suspend fun deleteByPackage(packageName: String)
+
+    @Query("DELETE FROM icon_styles WHERE packageName IN (:packages)")
+    suspend fun deleteByPackages(packages: List<String>)
 
     @Query("DELETE FROM icon_styles")
     suspend fun deleteAll()

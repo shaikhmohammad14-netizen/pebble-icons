@@ -12,17 +12,20 @@ import com.pebble.icons.data.InstalledAppInfo
 import com.pebble.icons.data.LayerEntity
 import com.pebble.icons.data.PackEntity
 import com.pebble.icons.data.UserSettings
+import com.pebble.icons.export.ApkExportResult
 import com.pebble.icons.export.DetectedLauncher
+import com.pebble.icons.export.RealApkPackBuilder
 import com.pebble.icons.iconpack.IconMatchResult
 import com.pebble.icons.iconpack.IconMatcher
 import com.pebble.icons.iconpack.LoadedPackData
 import com.pebble.icons.render.BuiltInPresets
 import com.pebble.icons.render.IconRenderer
 import com.pebble.icons.render.StylePreset
-import com.pebble.icons.ui.components.PebbState
-import com.pebble.icons.ui.components.PebbTips
+import com.pebble.icons.ui.components.MuseState
+import com.pebble.icons.ui.components.MuseTips
 import com.pebble.icons.ui.theme.AccentTint
 import com.pebble.icons.ui.theme.ThemeMode
+import com.pebble.icons.ui.wallpapers.WallpaperItem
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -35,8 +38,12 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import org.json.JSONObject
 import java.io.File
 import java.io.FileOutputStream
+import java.net.HttpURLConnection
+import java.net.URL
+import java.util.UUID
 
 data class AutoThemeProgress(
     val running: Boolean = false,
@@ -50,24 +57,34 @@ data class EditorSnapshot(
     val layers: List<LayerEntity>,
 )
 
+data class ApkExportState(
+    val running: Boolean = false,
+    val progress: Float = 0f,
+    val status: String = "",
+    val error: String? = null,
+    val lastResult: ApkExportResult? = null,
+)
+
 data class MainUiState(
     val bootVisible: Boolean = true,
     val bootProgress: Float = 0.1f,
-    val bootStatus: String = "Starting studio…",
+    val bootStatus: String = "Waking MUSE…",
     val isExiting: Boolean = false,
     val installedApps: List<InstalledAppInfo> = emptyList(),
     val packs: List<PackEntity> = emptyList(),
     val loadedPacks: List<LoadedPackData> = emptyList(),
     val unmatchedApps: List<InstalledAppInfo> = emptyList(),
     val launchers: List<DetectedLauncher> = emptyList(),
-    val pebbState: PebbState = PebbState.IDLE,
+    val pebbState: MuseState = MuseState.IDLE,
     val tipIndex: Int = 0,
     val tipBanner: String? = null,
     val toastMessage: String? = null,
     val autoThemeProgress: AutoThemeProgress = AutoThemeProgress(),
+    val apkExportState: ApkExportState = ApkExportState(),
     val selectedPackId: String? = null,
     val lastExportUri: Uri? = null,
-    // Editor live state
+    // Editor live state with unique session id so consecutive creates/edits NEVER stick
+    val editorSessionId: Int = 0,
     val editingApp: InstalledAppInfo? = null,
     val editorStyle: IconStyle? = null,
     val editorLayers: List<LayerEntity> = emptyList(),
@@ -75,6 +92,10 @@ data class MainUiState(
     val redoStack: List<EditorSnapshot> = emptyList(),
     val copiedStyle: IconStyle? = null,
     val isScanning: Boolean = false,
+    val customWallpapers: List<WallpaperItem> = emptyList(),
+    val storageUsageMb: Float = 0f,
+    val checkingUpdate: Boolean = false,
+    val updateStatusMessage: String? = null,
 )
 
 class MainViewModel(application: Application) : AndroidViewModel(application) {
@@ -85,6 +106,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     val appScanner = container.appScanner
     val packEngine = container.packEngine
     val exportManager = container.exportManager
+    val apkBuilder = RealApkPackBuilder(app)
 
     val userSettings: StateFlow<UserSettings> = prefs.settings
         .stateIn(viewModelScope, SharingStarted.Eagerly, UserSettings())
@@ -118,14 +140,16 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             _uiState.update { it.copy(bootProgress = 0.25f, bootStatus = "Opening recipe database…") }
             val existingPacks = withContext(Dispatchers.IO) { db.packDao().getAll() }
 
-            _uiState.update { it.copy(bootProgress = 0.52f, bootStatus = "Scanning installed apps…") }
+            _uiState.update { it.copy(bootProgress = 0.50f, bootStatus = "Scanning installed apps…") }
             val apps = appScanner.scanLaunchableApps()
 
-            _uiState.update { it.copy(bootProgress = 0.78f, bootStatus = "Reading icon packs…") }
+            _uiState.update { it.copy(bootProgress = 0.76f, bootStatus = "Reading icon packs & wallpapers…") }
             val loaded = packEngine.scanAllPacks(apps, existingPacks, settings.packPriorityOrder)
             persistScannedPacks(loaded)
             val launchers = withContext(Dispatchers.IO) { exportManager.detectLaunchers() }
             val unmatched = computeUnmatched(apps, loaded, db.iconStyleDao().getAll())
+            val customWps = loadCustomWallpapers()
+            val storageMb = computeStorageUsageMb()
 
             _uiState.update {
                 it.copy(
@@ -136,12 +160,13 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     loadedPacks = loaded,
                     unmatchedApps = unmatched,
                     launchers = launchers,
+                    customWallpapers = customWps,
+                    storageUsageMb = storageMb,
                 )
             }
-            // Keep boot splash max ~2.5s total so Pebb finishes bounce cleanly
             val elapsed = System.currentTimeMillis() - startTime
-            if (settings.bootAnimationEnabled && _uiState.value.bootVisible && elapsed < 1900L) {
-                delay((1900L - elapsed).coerceAtMost(1100L))
+            if (settings.bootAnimationEnabled && _uiState.value.bootVisible && elapsed < 1700L) {
+                delay((1700L - elapsed).coerceAtMost(950L))
             }
             bootCompleted = true
             _uiState.update { it.copy(bootVisible = false) }
@@ -161,39 +186,34 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun resetInactivityTimer() {
         sleepJob?.cancel()
-        if (_uiState.value.pebbState == PebbState.SLEEP) {
-            _uiState.update { it.copy(pebbState = PebbState.IDLE) }
+        if (_uiState.value.pebbState == MuseState.SLEEP) {
+            _uiState.update { it.copy(pebbState = MuseState.IDLE) }
         }
         sleepJob = viewModelScope.launch {
             delay(30_000L)
-            if (_uiState.value.pebbState == PebbState.IDLE) {
-                _uiState.update { it.copy(pebbState = PebbState.SLEEP) }
+            if (_uiState.value.pebbState == MuseState.IDLE) {
+                _uiState.update { it.copy(pebbState = MuseState.SLEEP) }
             }
         }
     }
 
     fun onPebbTap() {
         resetInactivityTimer()
-        val nextIdx = (_uiState.value.tipIndex + 1) % PebbTips.size
+        val nextIdx = (_uiState.value.tipIndex + 1) % MuseTips.size
         _uiState.update {
             it.copy(
                 tipIndex = nextIdx,
-                tipBanner = PebbTips[nextIdx],
-                pebbState = PebbState.CHEER,
+                tipBanner = MuseTips[nextIdx],
+                pebbState = MuseState.HAPPY,
             )
         }
         scheduleMoodReset()
     }
 
-    fun dismissTip() {
-        _uiState.update { it.copy(tipBanner = null) }
-    }
+    fun dismissTip() = _uiState.update { it.copy(tipBanner = null) }
+    fun dismissToast() = _uiState.update { it.copy(toastMessage = null) }
 
-    fun dismissToast() {
-        _uiState.update { it.copy(toastMessage = null) }
-    }
-
-    private fun flashMood(state: PebbState, message: String? = null) {
+    private fun flashMood(state: MuseState, message: String? = null) {
         _uiState.update { it.copy(pebbState = state, toastMessage = message ?: it.toastMessage) }
         scheduleMoodReset()
     }
@@ -201,10 +221,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private fun scheduleMoodReset() {
         moodResetJob?.cancel()
         moodResetJob = viewModelScope.launch {
-            delay(2200L)
+            delay(2300L)
             _uiState.update {
-                if (it.pebbState == PebbState.CHEER || it.pebbState == PebbState.SAD) {
-                    it.copy(pebbState = PebbState.IDLE)
+                if (it.pebbState in setOf(MuseState.CHEER, MuseState.HAPPY, MuseState.CREATE, MuseState.SAD, MuseState.WAVE)) {
+                    it.copy(pebbState = MuseState.IDLE)
                 } else it
             }
         }
@@ -212,15 +232,13 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun triggerExit(onFinished: () -> Unit) {
         if (_uiState.value.isExiting) return
-        _uiState.update { it.copy(isExiting = true, pebbState = PebbState.BYE) }
+        _uiState.update { it.copy(isExiting = true, pebbState = MuseState.BYE) }
         viewModelScope.launch {
-            // Save any unsaved editor draft if open
             val style = _uiState.value.editorStyle
             if (style != null) {
                 saveEditorIconInternal(style, _uiState.value.editorLayers)
             }
-            val duration = if (userSettings.value.bootAnimationEnabled) 750L else 180L
-            delay(duration)
+            delay(if (userSettings.value.bootAnimationEnabled) 680L else 160L)
             onFinished()
         }
     }
@@ -244,6 +262,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     loadedPacks = loaded,
                     unmatchedApps = unmatched,
                     launchers = launchers,
+                    storageUsageMb = computeStorageUsageMb(),
                     toastMessage = "Scanned ${apps.size} apps and ${loaded.size} packs.",
                 )
             }
@@ -252,11 +271,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     private suspend fun persistScannedPacks(loaded: List<LoadedPackData>) = withContext(Dispatchers.IO) {
         val installedIds = loaded.filter { !it.entity.isZipImport }.map { it.entity.packId }
-        if (installedIds.isEmpty()) {
-            db.packDao().deleteAllInstalled()
-        } else {
-            db.packDao().pruneMissingInstalled(installedIds)
-        }
+        if (installedIds.isEmpty()) db.packDao().deleteAllInstalled()
+        else db.packDao().pruneMissingInstalled(installedIds)
         db.packDao().upsertAll(loaded.map { it.entity })
     }
 
@@ -271,24 +287,27 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         return apps.filter { it.packageName !in covered }
     }
 
-    // ---- PACKS ----
-    fun selectPack(packId: String?) {
-        _uiState.update { it.copy(selectedPackId = packId) }
+    private suspend fun computeStorageUsageMb(): Float = withContext(Dispatchers.IO) {
+        val totalBytes = listOf("rendered_icons", "exported_apks", "imported_packs", "source_images", "wallpapers")
+            .sumOf { dirName ->
+                val d = File(app.filesDir, dirName)
+                if (d.exists()) d.walkTopDown().filter { it.isFile }.sumOf { it.length() } else 0L
+            }
+        totalBytes / (1024f * 1024f)
     }
+
+    // ---- PACKS ----
+    fun selectPack(packId: String?) = _uiState.update { it.copy(selectedPackId = packId) }
 
     fun importZipPack(uri: Uri) {
         viewModelScope.launch {
-            val res = packEngine.importZipPack(uri, _uiState.value.installedApps)
-            res.onSuccess { loaded ->
-                withContext(Dispatchers.IO) {
-                    db.packDao().upsert(loaded.entity)
-                }
-                val newOrder = userSettings.value.packPriorityOrder + loaded.entity.packId
-                prefs.setPackPriorityOrder(newOrder.distinct())
+            packEngine.importZipPack(uri, _uiState.value.installedApps).onSuccess { loaded ->
+                withContext(Dispatchers.IO) { db.packDao().upsert(loaded.entity) }
+                prefs.setPackPriorityOrder((userSettings.value.packPriorityOrder + loaded.entity.packId).distinct())
                 refreshAll()
-                flashMood(PebbState.CHEER, "Imported ${loaded.entity.name} (${loaded.entity.iconCount} icons)!")
+                flashMood(MuseState.CHEER, "Imported ${loaded.entity.name} (${loaded.entity.iconCount} icons)!")
             }.onFailure { err ->
-                flashMood(PebbState.SAD, "Import failed: ${err.message ?: "invalid zip"}")
+                flashMood(MuseState.SAD, "Import failed: ${err.message ?: "invalid zip"}")
             }
         }
     }
@@ -301,7 +320,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 db.packDao().deleteById(pack.packId)
             }
             refreshAll()
-            flashMood(PebbState.IDLE, "Removed ${pack.name}.")
+            flashMood(MuseState.IDLE, "Removed ${pack.name}.")
         }
     }
 
@@ -333,15 +352,29 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         exportManager.sharePlainText(text, "Share Icon Request List")
     }
 
-    // ---- EDITOR ----
+    // ---- EDITOR (FIXED: clean session IDs, resets state when switching or creating consecutive icons!) ----
+    fun clearEditor() {
+        _uiState.update {
+            it.copy(
+                editingApp = null,
+                editorStyle = null,
+                editorLayers = emptyList(),
+                undoStack = emptyList(),
+                redoStack = emptyList(),
+            )
+        }
+    }
+
     fun openEditorForApp(appInfo: InstalledAppInfo, packOverride: Pair<String, String>? = null) {
         viewModelScope.launch {
             val existing = withContext(Dispatchers.IO) { db.iconStyleDao().getByPackage(appInfo.packageName) }
+            val defaultShape = userSettings.value.homeDefaultShape
             val baseStyle = existing ?: IconStyle(
                 packageName = appInfo.packageName,
                 activityName = appInfo.activityName,
                 appLabel = appInfo.label,
                 presetName = "Glass Glow",
+                shapeType = defaultShape,
             )
             val style = if (packOverride != null) {
                 baseStyle.copy(
@@ -349,23 +382,74 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     sourcePackId = packOverride.first,
                     sourceDrawableName = packOverride.second,
                 )
-            } else {
-                baseStyle
-            }
+            } else baseStyle
             val layers = withContext(Dispatchers.IO) {
                 db.layerDao().getLayersForApp(appInfo.packageName)
                     .ifEmpty { IconRenderer.defaultLayers(appInfo.packageName) }
             }
             _uiState.update {
                 it.copy(
+                    editorSessionId = it.editorSessionId + 1,
                     editingApp = appInfo,
                     editorStyle = style,
                     editorLayers = layers,
                     undoStack = emptyList(),
                     redoStack = emptyList(),
+                    pebbState = MuseState.CREATE,
                 )
             }
+            scheduleMoodReset()
         }
+    }
+
+    fun openEditorForStyle(style: IconStyle) {
+        viewModelScope.launch {
+            val layers = withContext(Dispatchers.IO) {
+                db.layerDao().getLayersForApp(style.packageName)
+                    .ifEmpty { IconRenderer.defaultLayers(style.packageName) }
+            }
+            val appInfo = _uiState.value.installedApps.firstOrNull { it.packageName == style.packageName }
+                ?: InstalledAppInfo(style.packageName, style.activityName, style.appLabel)
+            _uiState.update {
+                it.copy(
+                    editorSessionId = it.editorSessionId + 1,
+                    editingApp = appInfo,
+                    editorStyle = style,
+                    editorLayers = layers,
+                    undoStack = emptyList(),
+                    redoStack = emptyList(),
+                    pebbState = MuseState.CREATE,
+                )
+            }
+            scheduleMoodReset()
+        }
+    }
+
+    fun createNewCustomIcon(label: String = "New Icon") {
+        val id = "custom.pebble.${UUID.randomUUID().toString().take(8)}"
+        val appInfo = InstalledAppInfo(packageName = id, activityName = "$id.Main", label = label)
+        val style = IconStyle(
+            packageName = id,
+            activityName = "$id.Main",
+            appLabel = label,
+            presetName = "Glass Glow",
+            sourceType = "GLYPH",
+            sourceGlyphKey = "spark",
+            shapeType = userSettings.value.homeDefaultShape,
+            category = "Custom",
+        )
+        _uiState.update {
+            it.copy(
+                editorSessionId = it.editorSessionId + 1,
+                editingApp = appInfo,
+                editorStyle = style,
+                editorLayers = IconRenderer.defaultLayers(id),
+                undoStack = emptyList(),
+                redoStack = emptyList(),
+                pebbState = MuseState.CREATE,
+            )
+        }
+        scheduleMoodReset()
     }
 
     fun updateEditorStyle(pushUndo: Boolean = true, transform: (IconStyle) -> IconStyle) {
@@ -457,21 +541,17 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     val file = File(dir, "img_${System.currentTimeMillis()}.png")
                     app.contentResolver.openInputStream(uri)?.use { input ->
                         val bmp = BitmapFactory.decodeStream(input) ?: error("Unsupported image")
-                        val scaled = if (bmp.width > 512 || bmp.height > 512) {
-                            Bitmap.createScaledBitmap(bmp, 512, 512, true)
-                        } else bmp
-                        FileOutputStream(file).use { out ->
-                            scaled.compress(Bitmap.CompressFormat.PNG, 100, out)
-                        }
+                        val scaled = if (bmp.width > 512 || bmp.height > 512) Bitmap.createScaledBitmap(bmp, 512, 512, true) else bmp
+                        FileOutputStream(file).use { out -> scaled.compress(Bitmap.CompressFormat.PNG, 100, out) }
                     } ?: error("Cannot read image")
                     file.absolutePath
                 }.getOrNull()
             }
             if (savedPath != null) {
                 updateEditorStyle { it.copy(sourceType = "IMAGE", sourceImagePath = savedPath) }
-                flashMood(PebbState.CHEER, "Loaded custom image!")
+                flashMood(MuseState.HAPPY, "Loaded custom image!")
             } else {
-                flashMood(PebbState.SAD, "Could not decode image.")
+                flashMood(MuseState.SAD, "Could not decode image.")
             }
         }
     }
@@ -485,7 +565,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun copyCurrentStyle() {
         val current = _uiState.value.editorStyle ?: return
-        _uiState.update { it.copy(copiedStyle = current, toastMessage = "Style copied! Paste or Batch Apply anytime.") }
+        _uiState.update { it.copy(copiedStyle = current, toastMessage = "Style copied!") }
     }
 
     fun pasteCopiedStyle() {
@@ -493,6 +573,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         updateEditorStyle { s ->
             s.copy(
                 presetName = copied.presetName,
+                shapeType = copied.shapeType,
                 backdropType = copied.backdropType,
                 gradientStyle = copied.gradientStyle,
                 gradientAngleDeg = copied.gradientAngleDeg,
@@ -512,14 +593,20 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    fun saveEditorIcon() {
+    fun saveEditorIcon(andClearForNext: Boolean = false) {
         val style = _uiState.value.editorStyle ?: return
         val layers = _uiState.value.editorLayers
         viewModelScope.launch {
             saveEditorIconInternal(style, layers)
             val unmatched = computeUnmatched(_uiState.value.installedApps, _uiState.value.loadedPacks, db.iconStyleDao().getAll())
-            _uiState.update { it.copy(unmatchedApps = unmatched) }
-            flashMood(PebbState.CHEER, "Saved ${style.appLabel} (512 px)!")
+            _uiState.update {
+                it.copy(
+                    unmatchedApps = unmatched,
+                    storageUsageMb = computeStorageUsageMb(),
+                )
+            }
+            if (andClearForNext) clearEditor()
+            flashMood(MuseState.CHEER, "Saved ${style.appLabel} (512 px)!")
         }
     }
 
@@ -532,11 +619,46 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             db.iconStyleDao().upsert(finalStyle)
             db.layerDao().replaceForApp(finalStyle.packageName, layers)
             _uiState.update {
-                if (it.editorStyle?.packageName == finalStyle.packageName) {
-                    it.copy(editorStyle = finalStyle)
-                } else it
+                if (it.editorStyle?.packageName == finalStyle.packageName) it.copy(editorStyle = finalStyle) else it
             }
         }
+
+    // ---- ICON LIBRARY MANAGEMENT ----
+    fun toggleIconFavorite(style: IconStyle) = viewModelScope.launch(Dispatchers.IO) {
+        db.iconStyleDao().setFavorite(style.packageName, !style.isFavorite)
+    }
+
+    fun renameIcon(style: IconStyle, newLabel: String) = viewModelScope.launch(Dispatchers.IO) {
+        db.iconStyleDao().rename(style.packageName, newLabel)
+        _uiState.update { it.copy(toastMessage = "Renamed to $newLabel") }
+    }
+
+    fun setIconCategory(style: IconStyle, category: String) = viewModelScope.launch(Dispatchers.IO) {
+        db.iconStyleDao().setCategory(style.packageName, category)
+    }
+
+    fun duplicateIcon(style: IconStyle) = viewModelScope.launch(Dispatchers.IO) {
+        val newId = "${style.packageName}.copy_${System.currentTimeMillis() % 10000}"
+        val layers = db.layerDao().getLayersForApp(style.packageName)
+        val copy = style.copy(
+            packageName = newId,
+            appLabel = "${style.appLabel} Copy",
+            updatedAtMs = System.currentTimeMillis(),
+        )
+        saveEditorIconInternal(copy, layers.map { it.copy(id = 0, ownerPackage = newId) })
+        flashMood(MuseState.HAPPY, "Duplicated ${style.appLabel}!")
+    }
+
+    fun deleteIcons(packageNames: List<String>) = viewModelScope.launch(Dispatchers.IO) {
+        packageNames.forEach { pkg ->
+            val s = db.iconStyleDao().getByPackage(pkg)
+            s?.renderedPngPath?.let { runCatching { File(it).delete() } }
+        }
+        db.iconStyleDao().deleteByPackages(packageNames)
+        val unmatched = computeUnmatched(_uiState.value.installedApps, _uiState.value.loadedPacks, db.iconStyleDao().getAll())
+        _uiState.update { it.copy(unmatchedApps = unmatched, storageUsageMb = computeStorageUsageMb()) }
+        flashMood(MuseState.IDLE, "Deleted ${packageNames.size} icon(s).")
+    }
 
     fun batchApplyCurrentStyle(targetPackages: Set<String>) {
         val template = _uiState.value.editorStyle ?: return
@@ -544,9 +666,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         if (targetPackages.isEmpty()) return
         viewModelScope.launch {
             val appsByPkg = _uiState.value.installedApps.associateBy { it.packageName }
-            _uiState.update {
-                it.copy(autoThemeProgress = AutoThemeProgress(true, 0, targetPackages.size, "Applying style…"))
-            }
+            _uiState.update { it.copy(autoThemeProgress = AutoThemeProgress(true, 0, targetPackages.size, "Applying style…")) }
             var done = 0
             targetPackages.forEach { pkg ->
                 val appInfo = appsByPkg[pkg] ?: return@forEach
@@ -562,18 +682,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 )
                 saveEditorIconInternal(newStyle, templateLayers.map { it.copy(id = 0, ownerPackage = pkg) })
                 done++
-                _uiState.update {
-                    it.copy(autoThemeProgress = AutoThemeProgress(true, done, targetPackages.size, appInfo.label))
-                }
+                _uiState.update { it.copy(autoThemeProgress = AutoThemeProgress(true, done, targetPackages.size, appInfo.label)) }
             }
             val unmatched = computeUnmatched(_uiState.value.installedApps, _uiState.value.loadedPacks, db.iconStyleDao().getAll())
-            _uiState.update {
-                it.copy(
-                    autoThemeProgress = AutoThemeProgress(false),
-                    unmatchedApps = unmatched,
-                )
-            }
-            flashMood(PebbState.CHEER, "Batch applied style to $done apps!")
+            _uiState.update { it.copy(autoThemeProgress = AutoThemeProgress(false), unmatchedApps = unmatched) }
+            flashMood(MuseState.CHEER, "Batch applied style to $done apps!")
         }
     }
 
@@ -581,16 +694,15 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         if (_uiState.value.autoThemeProgress.running) return
         val apps = _uiState.value.installedApps
         if (apps.isEmpty()) {
-            flashMood(PebbState.THINK, "No launchable apps detected yet.")
+            flashMood(MuseState.THINK, "No launchable apps detected yet.")
             return
         }
         val preset = BuiltInPresets.firstOrNull { it.id == presetId } ?: BuiltInPresets.first()
         val packs = _uiState.value.loadedPacks
+        val shape = userSettings.value.homeDefaultShape
 
         autoThemeJob = viewModelScope.launch {
-            _uiState.update {
-                it.copy(autoThemeProgress = AutoThemeProgress(true, 0, apps.size, "Matching packs…"))
-            }
+            _uiState.update { it.copy(autoThemeProgress = AutoThemeProgress(true, 0, apps.size, "Matching packs…")) }
             var themedCount = 0
             for (appInfo in apps) {
                 if (!isActive) break
@@ -605,6 +717,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                         sourcePackId = bestMatch.packId,
                         sourceDrawableName = bestMatch.drawableName,
                         backdropType = "TRANSPARENT",
+                        shapeType = shape,
                         dropShadow = 0.25f,
                         innerGlow = 0f,
                         bevelHighlight = 0f,
@@ -618,6 +731,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                         presetName = preset.name,
                         sourceType = "ORIGINAL",
                         backdropType = preset.backdropType,
+                        shapeType = shape,
                         gradientStyle = preset.gradientStyle,
                         gradientAngleDeg = preset.gradientAngleDeg,
                         backdropColorsCsv = preset.colorsCsv,
@@ -634,29 +748,17 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 }
                 saveEditorIconInternal(style, IconRenderer.defaultLayers(appInfo.packageName))
                 themedCount++
-                _uiState.update {
-                    it.copy(autoThemeProgress = AutoThemeProgress(true, themedCount, apps.size, appInfo.label))
-                }
+                _uiState.update { it.copy(autoThemeProgress = AutoThemeProgress(true, themedCount, apps.size, appInfo.label)) }
             }
             val unmatched = computeUnmatched(apps, packs, db.iconStyleDao().getAll())
-            _uiState.update {
-                it.copy(
-                    autoThemeProgress = AutoThemeProgress(false),
-                    unmatchedApps = unmatched,
-                )
-            }
-            flashMood(PebbState.CHEER, "Auto-themed $themedCount apps!")
+            _uiState.update { it.copy(autoThemeProgress = AutoThemeProgress(false), unmatchedApps = unmatched, storageUsageMb = computeStorageUsageMb()) }
+            flashMood(MuseState.CHEER, "Auto-themed $themedCount apps!")
         }
     }
 
     fun cancelAutoTheme() {
         autoThemeJob?.cancel()
-        _uiState.update {
-            it.copy(
-                autoThemeProgress = AutoThemeProgress(false),
-                toastMessage = "Auto-Theme paused.",
-            )
-        }
+        _uiState.update { it.copy(autoThemeProgress = AutoThemeProgress(false), toastMessage = "Auto-Theme paused.") }
     }
 
     fun resolveSourceBitmap(style: IconStyle, sizePx: Int = 256): Bitmap? {
@@ -666,21 +768,90 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 val drawable = style.sourceDrawableName
                 if (!packId.isNullOrBlank() && !drawable.isNullOrBlank()) {
                     packEngine.loadPackIconBitmap(packId, drawable, sizePx)
-                } else {
-                    appScanner.getAppIconBitmap(style.packageName, sizePx)
-                }
+                } else appScanner.getAppIconBitmap(style.packageName, sizePx)
             }
-            "IMAGE" -> {
-                style.sourceImagePath?.let { path ->
-                    val f = File(path)
-                    if (f.exists()) BitmapFactory.decodeFile(f.absolutePath) else null
-                } ?: appScanner.getAppIconBitmap(style.packageName, sizePx)
-            }
+            "IMAGE" -> style.sourceImagePath?.let { File(it).takeIf(File::exists)?.let { f -> BitmapFactory.decodeFile(f.absolutePath) } }
+                ?: appScanner.getAppIconBitmap(style.packageName, sizePx)
             else -> appScanner.getAppIconBitmap(style.packageName, sizePx)
         }
     }
 
-    // ---- APPLY & EXPORT ----
+    // ---- REAL STANDALONE APK EXPORT ----
+    fun exportStandaloneApk(
+        packName: String,
+        versionName: String = "1.0.0",
+        selectedStyles: List<IconStyle>? = null,
+    ) {
+        if (_uiState.value.apkExportState.running) return
+        val targets = selectedStyles ?: customStyles.value
+        if (targets.isEmpty()) {
+            _uiState.update {
+                it.copy(apkExportState = ApkExportState(error = "No icons to export. Create or Auto-Theme at least one icon first."))
+            }
+            flashMood(MuseState.THINK, "Create at least one icon before exporting an APK.")
+            return
+        }
+        viewModelScope.launch {
+            _uiState.update { it.copy(apkExportState = ApkExportState(running = true, progress = 0.05f, status = "Preparing APK build…")) }
+            val result = apkBuilder.buildAndExportApk(
+                packName = packName,
+                versionName = versionName.ifBlank { "1.0.0" },
+                versionCode = ((System.currentTimeMillis() / 1000L) % 100_000L).toInt().coerceAtLeast(1),
+                styles = targets,
+                onProgress = { p, msg ->
+                    _uiState.update {
+                        it.copy(apkExportState = it.apkExportState.copy(running = true, progress = p, status = msg))
+                    }
+                },
+            )
+            result.onSuccess { res ->
+                _uiState.update {
+                    it.copy(
+                        apkExportState = ApkExportState(running = false, progress = 1f, status = res.downloadsNote, lastResult = res),
+                        storageUsageMb = computeStorageUsageMb(),
+                    )
+                }
+                flashMood(MuseState.CHEER, "APK built: ${res.fileName} (${res.fileSizeBytes / 1024} KB)")
+            }.onFailure { err ->
+                _uiState.update {
+                    it.copy(apkExportState = ApkExportState(running = false, progress = 0f, error = err.message ?: "APK generation failed."))
+                }
+                flashMood(MuseState.SAD, "APK export failed: ${err.message}")
+            }
+        }
+    }
+
+    fun saveLastApkToUri(uri: Uri) {
+        val result = _uiState.value.apkExportState.lastResult ?: return
+        viewModelScope.launch {
+            val ok = withContext(Dispatchers.IO) {
+                runCatching {
+                    app.contentResolver.openOutputStream(uri)?.use { out ->
+                        result.localFile.inputStream().use { it.copyTo(out) }
+                    } ?: error("Cannot write destination file")
+                }
+            }
+            ok.onSuccess {
+                flashMood(MuseState.CHEER, "Saved ${result.fileName} to chosen folder!")
+            }.onFailure { err ->
+                flashMood(MuseState.SAD, "Save failed: ${err.message}")
+            }
+        }
+    }
+
+    fun installLastApk() {
+        val result = _uiState.value.apkExportState.lastResult ?: return
+        apkBuilder.launchInstallApk(result.shareUri).onFailure { err ->
+            flashMood(MuseState.SAD, "Could not launch installer: ${err.message}")
+        }
+    }
+
+    fun shareLastApk() {
+        val result = _uiState.value.apkExportState.lastResult ?: return
+        exportManager.shareUri(result.shareUri, "application/vnd.android.package-archive", "Share Icon Pack APK")
+    }
+
+    // ---- APPLY & UNAPPLY ----
     fun pinShortcut(style: IconStyle) {
         viewModelScope.launch {
             val bmp = withContext(Dispatchers.IO) {
@@ -697,12 +868,13 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                             lastLauncherName = "Pinned Shortcut",
                             appliedCount = pinned.size,
                             pinnedPackagesCsv = pinned.joinToString(","),
+                            isApplied = true,
                         ),
                     )
                 }
-                flashMood(PebbState.CHEER, msg)
+                flashMood(MuseState.CHEER, msg)
             }.onFailure { err ->
-                flashMood(PebbState.SAD, err.message ?: "Could not pin shortcut.")
+                flashMood(MuseState.SAD, err.message ?: "Could not pin shortcut.")
             }
         }
     }
@@ -718,10 +890,41 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                         lastAppliedAtMs = System.currentTimeMillis(),
                         lastLauncherName = launcher.label,
                         lastLauncherPackage = launcher.packageName,
+                        isApplied = true,
                     ),
                 )
             }
-            flashMood(PebbState.CHEER, msg)
+            flashMood(MuseState.CHEER, msg)
+        }
+    }
+
+    fun unapplyAllIcons(restoreOriginals: Boolean) {
+        viewModelScope.launch {
+            withContext(Dispatchers.IO) {
+                val current = db.appliedStateDao().get() ?: AppliedState()
+                db.appliedStateDao().upsert(
+                    current.copy(
+                        isApplied = false,
+                        appliedCount = 0,
+                        pinnedPackagesCsv = "",
+                        lastLauncherName = if (restoreOriginals) "Restored Originals" else "Unapplied",
+                        lastAppliedAtMs = System.currentTimeMillis(),
+                    ),
+                )
+                if (restoreOriginals) {
+                    val styles = db.iconStyleDao().getAll()
+                    styles.forEach { s -> s.renderedPngPath?.let { runCatching { File(it).delete() } } }
+                    db.iconStyleDao().deleteAll()
+                }
+            }
+            val msg = if (restoreOriginals) {
+                "Restored original icons! Switch back to Default Icons in your launcher and remove any pinned shortcuts."
+            } else {
+                "Marked all icons unapplied (saved recipes kept). Switch to Default Icons inside your launcher."
+            }
+            val unmatched = computeUnmatched(_uiState.value.installedApps, _uiState.value.loadedPacks, db.iconStyleDao().getAll())
+            _uiState.update { it.copy(unmatchedApps = unmatched, storageUsageMb = computeStorageUsageMb()) }
+            flashMood(MuseState.IDLE, msg)
         }
     }
 
@@ -729,17 +932,15 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             val styles = customStyles.value
             if (styles.isEmpty()) {
-                flashMood(PebbState.THINK, "Create or Auto-Theme at least one icon first.")
+                flashMood(MuseState.THINK, "Create at least one icon first.")
                 return@launch
             }
             exportManager.exportIconPackZip(styles).onSuccess { (msg, uri) ->
                 _uiState.update { it.copy(lastExportUri = uri) }
-                if (shareAfter && uri != null) {
-                    exportManager.shareUri(uri, "application/zip", "Share Pebble Icons Pack")
-                }
-                flashMood(PebbState.CHEER, msg)
+                if (shareAfter && uri != null) exportManager.shareUri(uri, "application/zip", "Share Pebble Icons ZIP")
+                flashMood(MuseState.CHEER, msg)
             }.onFailure { err ->
-                flashMood(PebbState.SAD, "Export failed: ${err.message}")
+                flashMood(MuseState.SAD, "Export failed: ${err.message}")
             }
         }
     }
@@ -751,9 +952,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             val json = exportManager.serializePebbleJson(styles, layers, userSettings.value.savedSwatches)
             exportManager.writePebbleShareFile(json).onSuccess { uri ->
                 exportManager.shareUri(uri, "application/json", "Share .pebble Style File")
-                flashMood(PebbState.CHEER, "Shared ${styles.size} recipes as .pebble!")
+                flashMood(MuseState.CHEER, "Shared ${styles.size} recipes as .pebble!")
             }.onFailure { err ->
-                flashMood(PebbState.SAD, "Share failed: ${err.message}")
+                flashMood(MuseState.SAD, "Share failed: ${err.message}")
             }
         }
     }
@@ -770,11 +971,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     styles.size
                 }
             }
-            res.onSuccess { count ->
-                flashMood(PebbState.CHEER, "Backed up $count recipes!")
-            }.onFailure { err ->
-                flashMood(PebbState.SAD, "Backup failed: ${err.message}")
-            }
+            res.onSuccess { flashMood(MuseState.CHEER, "Backed up $it recipes!") }
+                .onFailure { flashMood(MuseState.SAD, "Backup failed: ${it.message}") }
         }
     }
 
@@ -796,10 +994,59 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     styles.size
                 }
             }
-            res.onSuccess { count ->
-                flashMood(PebbState.CHEER, "Restored $count icon recipes!")
+            res.onSuccess { flashMood(MuseState.CHEER, "Restored $it icon recipes!") }
+                .onFailure { flashMood(MuseState.SAD, "Import failed: ${it.message}") }
+        }
+    }
+
+    // ---- WALLPAPERS ----
+    private fun loadCustomWallpapers(): List<WallpaperItem> {
+        val dir = File(app.filesDir, "wallpapers")
+        if (!dir.exists()) return emptyList()
+        return dir.listFiles().orEmpty()
+            .filter { it.isFile && it.extension.lowercase() in setOf("jpg", "jpeg", "png", "webp") }
+            .sortedByDescending { it.lastModified() }
+            .map { f ->
+                WallpaperItem(
+                    id = "custom:${f.name}",
+                    title = f.nameWithoutExtension.replace('_', ' ').take(20),
+                    collection = "Custom",
+                    customFilePath = f.absolutePath,
+                )
+            }
+    }
+
+    fun importCustomWallpaper(uri: Uri) {
+        viewModelScope.launch {
+            val saved = withContext(Dispatchers.IO) {
+                runCatching {
+                    val dir = File(app.filesDir, "wallpapers").apply { mkdirs() }
+                    val file = File(dir, "wall_${System.currentTimeMillis() % 100000}.jpg")
+                    app.contentResolver.openInputStream(uri)?.use { input ->
+                        val bmp = BitmapFactory.decodeStream(input) ?: error("Unsupported image")
+                        FileOutputStream(file).use { out -> bmp.compress(Bitmap.CompressFormat.JPEG, 92, out) }
+                    } ?: error("Cannot read image")
+                    file
+                }
+            }
+            saved.onSuccess {
+                _uiState.update { it.copy(customWallpapers = loadCustomWallpapers(), storageUsageMb = computeStorageUsageMb()) }
+                flashMood(MuseState.HAPPY, "Imported wallpaper!")
             }.onFailure { err ->
-                flashMood(PebbState.SAD, "Import failed: ${err.message}")
+                flashMood(MuseState.SAD, "Import failed: ${err.message}")
+            }
+        }
+    }
+
+    fun toggleWallpaperFavorite(id: String) = viewModelScope.launch { prefs.toggleFavoriteWallpaper(id) }
+
+    fun onWallpaperApplied(id: String, target: String, message: String) {
+        viewModelScope.launch {
+            if (target == "ERROR") {
+                flashMood(MuseState.SAD, message)
+            } else {
+                prefs.recordWallpaperApplied(id, target)
+                flashMood(MuseState.CHEER, message)
             }
         }
     }
@@ -812,10 +1059,72 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun setAnimationSpeed(speed: Float) = viewModelScope.launch { prefs.setAnimationSpeed(speed) }
     fun setHapticsEnabled(enabled: Boolean) = viewModelScope.launch { prefs.setHapticsEnabled(enabled) }
     fun setDefaultLauncher(pkg: String) = viewModelScope.launch { prefs.setDefaultLauncher(pkg) }
+    fun setHomeIconSize(dp: Int) = viewModelScope.launch { prefs.setHomeIconSize(dp) }
+    fun setHomeShowLabels(show: Boolean) = viewModelScope.launch { prefs.setHomeShowLabels(show) }
+    fun setHomeDefaultShape(shape: String) = viewModelScope.launch { prefs.setHomeDefaultShape(shape) }
+    fun setHomeSelectedPack(packId: String) = viewModelScope.launch { prefs.setHomeSelectedPack(packId) }
+    fun setLockClockStyle(style: String) = viewModelScope.launch { prefs.setLockClockStyle(style) }
+    fun setLockClockColor(argb: Long) = viewModelScope.launch { prefs.setLockClockColor(argb) }
+    fun setLockClockScale(scale: Float) = viewModelScope.launch { prefs.setLockClockScale(scale) }
+    fun setReduceMotionOverride(enabled: Boolean) = viewModelScope.launch { prefs.setReduceMotionOverride(enabled) }
+    fun setMuseEyeTracking(enabled: Boolean) = viewModelScope.launch { prefs.setMuseEyeTracking(enabled) }
+    fun setMuseBlink(enabled: Boolean) = viewModelScope.launch { prefs.setMuseBlink(enabled) }
+
+    fun resetAllCustomization() {
+        viewModelScope.launch {
+            prefs.resetCustomizationPreferences()
+            unapplyAllIcons(restoreOriginals = true)
+            flashMood(MuseState.IDLE, "Customization reset to defaults.")
+        }
+    }
 
     fun clearIconCache() {
         appScanner.clearCache()
         packEngine.clearBitmapCache()
-        flashMood(PebbState.IDLE, "Cleared icon preview cache.")
+        viewModelScope.launch {
+            _uiState.update { it.copy(storageUsageMb = computeStorageUsageMb()) }
+        }
+        flashMood(MuseState.IDLE, "Cleared icon preview cache.")
+    }
+
+    fun checkForUpdates() {
+        if (_uiState.value.checkingUpdate) return
+        viewModelScope.launch {
+            _uiState.update { it.copy(checkingUpdate = true, updateStatusMessage = "Checking GitHub Releases…") }
+            val result = withContext(Dispatchers.IO) {
+                runCatching {
+                    val conn = (URL("https://api.github.com/repos/shaikhmohammad14-netizen/pebble-icons/releases/latest").openConnection() as HttpURLConnection).apply {
+                        connectTimeout = 8000
+                        readTimeout = 8000
+                        setRequestProperty("Accept", "application/vnd.github+json")
+                    }
+                    try {
+                        if (conn.responseCode !in 200..299) error("GitHub returned HTTP ${conn.responseCode}")
+                        val body = conn.inputStream.bufferedReader().use { it.readText() }
+                        JSONObject(body).optString("tag_name", "").removePrefix("v").ifBlank { error("No release tag found") }
+                    } finally {
+                        conn.disconnect()
+                    }
+                }
+            }
+            result.onSuccess { latest ->
+                prefs.setUpdateCheckResult(latest)
+                val upToDate = latest == BuildConfig.VERSION_NAME
+                _uiState.update {
+                    it.copy(
+                        checkingUpdate = false,
+                        updateStatusMessage = if (upToDate) "You're up to date (v${BuildConfig.VERSION_NAME})."
+                        else "Update available: v$latest (installed v${BuildConfig.VERSION_NAME}).",
+                    )
+                }
+            }.onFailure { err ->
+                _uiState.update {
+                    it.copy(
+                        checkingUpdate = false,
+                        updateStatusMessage = "Could not check updates: ${err.message ?: "offline"}",
+                    )
+                }
+            }
+        }
     }
 }

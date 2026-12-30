@@ -1,0 +1,482 @@
+{
+  "formatVersion": 1,
+  "database": {
+    "version": 2,
+    "identityHash": "e5e42995761a07a964de0c9eaa68e091",
+    "entities": [
+      {
+        "tableName": "icon_styles",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`packageName` TEXT NOT NULL, `activityName` TEXT NOT NULL, `appLabel` TEXT NOT NULL, `presetName` TEXT NOT NULL, `sourceType` TEXT NOT NULL, `sourcePackId` TEXT, `sourceDrawableName` TEXT, `sourceGlyphKey` TEXT, `sourceEmojiText` TEXT, `sourceImagePath` TEXT, `backdropType` TEXT NOT NULL, `gradientStyle` TEXT NOT NULL, `gradientAngleDeg` REAL NOT NULL, `backdropColorsCsv` TEXT NOT NULL, `glyphTintHex` INTEGER NOT NULL, `glyphTintEnabled` INTEGER NOT NULL, `glyphScale` REAL NOT NULL, `glyphOffsetX` REAL NOT NULL, `glyphOffsetY` REAL NOT NULL, `glyphRotation` REAL NOT NULL, `glyphFlipX` INTEGER NOT NULL, `glyphFlipY` INTEGER NOT NULL, `glyphOpacity` REAL NOT NULL, `dropShadow` REAL NOT NULL, `innerGlow` REAL NOT NULL, `glassBlur` REAL NOT NULL, `noiseGrain` REAL NOT NULL, `outlineWidth` REAL NOT NULL, `outlineColorHex` INTEGER NOT NULL, `duotoneAmount` REAL NOT NULL, `bevelHighlight` REAL NOT NULL, `renderedPngPath` TEXT, `updatedAtMs` INTEGER NOT NULL, `shapeType` TEXT NOT NULL, `isFavorite` INTEGER NOT NULL, `category` TEXT NOT NULL, PRIMARY KEY(`packageName`))",
+        "fields": [
+          {
+            "fieldPath": "packageName",
+            "columnName": "packageName",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "activityName",
+            "columnName": "activityName",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "appLabel",
+            "columnName": "appLabel",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "presetName",
+            "columnName": "presetName",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "sourceType",
+            "columnName": "sourceType",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "sourcePackId",
+            "columnName": "sourcePackId",
+            "affinity": "TEXT",
+            "notNull": false
+          },
+          {
+            "fieldPath": "sourceDrawableName",
+            "columnName": "sourceDrawableName",
+            "affinity": "TEXT",
+            "notNull": false
+          },
+          {
+            "fieldPath": "sourceGlyphKey",
+            "columnName": "sourceGlyphKey",
+            "affinity": "TEXT",
+            "notNull": false
+          },
+          {
+            "fieldPath": "sourceEmojiText",
+            "columnName": "sourceEmojiText",
+            "affinity": "TEXT",
+            "notNull": false
+          },
+          {
+            "fieldPath": "sourceImagePath",
+            "columnName": "sourceImagePath",
+            "affinity": "TEXT",
+            "notNull": false
+          },
+          {
+            "fieldPath": "backdropType",
+            "columnName": "backdropType",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "gradientStyle",
+            "columnName": "gradientStyle",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "gradientAngleDeg",
+            "columnName": "gradientAngleDeg",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "backdropColorsCsv",
+            "columnName": "backdropColorsCsv",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "glyphTintHex",
+            "columnName": "glyphTintHex",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "glyphTintEnabled",
+            "columnName": "glyphTintEnabled",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "glyphScale",
+            "columnName": "glyphScale",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "glyphOffsetX",
+            "columnName": "glyphOffsetX",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "glyphOffsetY",
+            "columnName": "glyphOffsetY",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "glyphRotation",
+            "columnName": "glyphRotation",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "glyphFlipX",
+            "columnName": "glyphFlipX",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "glyphFlipY",
+            "columnName": "glyphFlipY",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "glyphOpacity",
+            "columnName": "glyphOpacity",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "dropShadow",
+            "columnName": "dropShadow",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "innerGlow",
+            "columnName": "innerGlow",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "glassBlur",
+            "columnName": "glassBlur",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "noiseGrain",
+            "columnName": "noiseGrain",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "outlineWidth",
+            "columnName": "outlineWidth",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "outlineColorHex",
+            "columnName": "outlineColorHex",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "duotoneAmount",
+            "columnName": "duotoneAmount",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "bevelHighlight",
+            "columnName": "bevelHighlight",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "renderedPngPath",
+            "columnName": "renderedPngPath",
+            "affinity": "TEXT",
+            "notNull": false
+          },
+          {
+            "fieldPath": "updatedAtMs",
+            "columnName": "updatedAtMs",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "shapeType",
+            "columnName": "shapeType",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "isFavorite",
+            "columnName": "isFavorite",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "category",
+            "columnName": "category",
+            "affinity": "TEXT",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "packageName"
+          ]
+        },
+        "indices": [],
+        "foreignKeys": []
+      },
+      {
+        "tableName": "layers",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `ownerPackage` TEXT NOT NULL, `name` TEXT NOT NULL, `kind` TEXT NOT NULL, `sortOrder` INTEGER NOT NULL, `opacity` REAL NOT NULL, `blendModeName` TEXT NOT NULL, `locked` INTEGER NOT NULL, `visible` INTEGER NOT NULL, FOREIGN KEY(`ownerPackage`) REFERENCES `icon_styles`(`packageName`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "ownerPackage",
+            "columnName": "ownerPackage",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "name",
+            "columnName": "name",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "kind",
+            "columnName": "kind",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "sortOrder",
+            "columnName": "sortOrder",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "opacity",
+            "columnName": "opacity",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "blendModeName",
+            "columnName": "blendModeName",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "locked",
+            "columnName": "locked",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "visible",
+            "columnName": "visible",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": true,
+          "columnNames": [
+            "id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_layers_ownerPackage",
+            "unique": false,
+            "columnNames": [
+              "ownerPackage"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_layers_ownerPackage` ON `${TABLE_NAME}` (`ownerPackage`)"
+          }
+        ],
+        "foreignKeys": [
+          {
+            "table": "icon_styles",
+            "onDelete": "CASCADE",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "ownerPackage"
+            ],
+            "referencedColumns": [
+              "packageName"
+            ]
+          }
+        ]
+      },
+      {
+        "tableName": "packs",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`packId` TEXT NOT NULL, `name` TEXT NOT NULL, `packageName` TEXT NOT NULL, `versionName` TEXT NOT NULL, `author` TEXT NOT NULL, `isZipImport` INTEGER NOT NULL, `zipExtractDir` TEXT, `iconCount` INTEGER NOT NULL, `matchedCount` INTEGER NOT NULL, `totalAppsCount` INTEGER NOT NULL, `priorityOrder` INTEGER NOT NULL, `licenseNote` TEXT NOT NULL, `lastScannedMs` INTEGER NOT NULL, PRIMARY KEY(`packId`))",
+        "fields": [
+          {
+            "fieldPath": "packId",
+            "columnName": "packId",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "name",
+            "columnName": "name",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "packageName",
+            "columnName": "packageName",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "versionName",
+            "columnName": "versionName",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "author",
+            "columnName": "author",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "isZipImport",
+            "columnName": "isZipImport",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "zipExtractDir",
+            "columnName": "zipExtractDir",
+            "affinity": "TEXT",
+            "notNull": false
+          },
+          {
+            "fieldPath": "iconCount",
+            "columnName": "iconCount",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "matchedCount",
+            "columnName": "matchedCount",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "totalAppsCount",
+            "columnName": "totalAppsCount",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "priorityOrder",
+            "columnName": "priorityOrder",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "licenseNote",
+            "columnName": "licenseNote",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "lastScannedMs",
+            "columnName": "lastScannedMs",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "packId"
+          ]
+        },
+        "indices": [],
+        "foreignKeys": []
+      },
+      {
+        "tableName": "applied_state",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER NOT NULL, `lastAppliedAtMs` INTEGER NOT NULL, `lastLauncherName` TEXT NOT NULL, `lastLauncherPackage` TEXT NOT NULL, `appliedCount` INTEGER NOT NULL, `pinnedPackagesCsv` TEXT NOT NULL, `isApplied` INTEGER NOT NULL, PRIMARY KEY(`id`))",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "lastAppliedAtMs",
+            "columnName": "lastAppliedAtMs",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "lastLauncherName",
+            "columnName": "lastLauncherName",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "lastLauncherPackage",
+            "columnName": "lastLauncherPackage",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "appliedCount",
+            "columnName": "appliedCount",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "pinnedPackagesCsv",
+            "columnName": "pinnedPackagesCsv",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "isApplied",
+            "columnName": "isApplied",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "id"
+          ]
+        },
+        "indices": [],
+        "foreignKeys": []
+      }
+    ],
+    "views": [],
+    "setupQueries": [
+      "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, 'e5e42995761a07a964de0c9eaa68e091')"
+    ]
+  }
+}

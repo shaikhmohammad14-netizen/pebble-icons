@@ -218,6 +218,8 @@ fun PebbleCard(
             ),
         shape = shape,
         color = containerColor,
+        contentColor = PebbleTheme.colors.onSurface,
+        border = androidx.compose.foundation.BorderStroke(1.dp, PebbleTheme.colors.glassBorder),
     ) {
         Column(
             modifier = Modifier.padding(contentPadding),
@@ -263,8 +265,11 @@ fun PillButton(
                 onClick()
             },
         shape = FullPillShape,
-        color = if (enabled) containerColor else PebbleTheme.colors.surfaceContainerHigh,
-        contentColor = if (enabled) contentColor else PebbleTheme.colors.onSurfaceVariant.copy(alpha = 0.6f),
+        color = if (enabled) containerColor else PebbleTheme.colors.disabledContainer,
+        contentColor = if (enabled) contentColor else PebbleTheme.colors.disabledContent,
+        border = if (!enabled || containerColor == PebbleTheme.colors.surfaceContainerLowest) {
+            androidx.compose.foundation.BorderStroke(1.dp, PebbleTheme.colors.glassBorder)
+        } else null,
     ) {
         Row(
             modifier = Modifier.padding(contentPadding),
@@ -311,8 +316,8 @@ fun PillIconButton(
             }
             .semantics { this.contentDescription = contentDescription },
         shape = CircleShape,
-        color = containerColor,
-        contentColor = if (enabled) contentColor else contentColor.copy(alpha = 0.4f),
+        color = if (enabled) containerColor else PebbleTheme.colors.disabledContainer,
+        contentColor = if (enabled) contentColor else PebbleTheme.colors.disabledContent,
     ) {
         Box(contentAlignment = Alignment.Center) {
             Icon(
@@ -346,6 +351,7 @@ fun PillChip(
         shape = FullPillShape,
         color = if (selected) colors.primary else colors.surfaceContainerLowest,
         contentColor = if (selected) colors.onPrimary else colors.onSurface,
+        border = if (!selected) androidx.compose.foundation.BorderStroke(1.dp, colors.glassBorder) else null,
     ) {
         Row(
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
@@ -382,7 +388,8 @@ fun PillSearchBar(
             .fillMaxWidth()
             .pebbleShadow(10.dp, FullPillShape),
         shape = FullPillShape,
-        color = colors.surfaceContainerLowest.copy(alpha = if (colors.isDark) 0.94f else 0.98f),
+        color = colors.surfaceContainerLowest.copy(alpha = if (colors.isDark) 0.96f else 0.98f),
+        border = androidx.compose.foundation.BorderStroke(1.dp, colors.glassBorder),
     ) {
         Row(
             modifier = Modifier

@@ -42,11 +42,24 @@ import com.pebble.icons.ui.components.NavTab
 import com.pebble.icons.ui.components.pebbleShadow
 import com.pebble.icons.ui.editor.IconEditorScreen
 import com.pebble.icons.ui.home.HomeScreen
+import com.pebble.icons.ui.icons.IconLibraryScreen
 import com.pebble.icons.ui.packs.PacksScreen
+import com.pebble.icons.ui.settings.HomeScreenSettingsScreen
+import com.pebble.icons.ui.settings.LauncherSettingsScreen
+import com.pebble.icons.ui.settings.LockScreenSettingsScreen
 import com.pebble.icons.ui.settings.SettingsScreen
 import com.pebble.icons.ui.theme.PebbleIconsTheme
 import com.pebble.icons.ui.theme.PebbleTheme
+import com.pebble.icons.ui.wallpapers.WallpaperStudioScreen
 import kotlinx.coroutines.delay
+
+private object ExtraRoutes {
+    const val ICONS = "icons"
+    const val WALLPAPERS = "wallpapers"
+    const val HOME_SETTINGS = "home_settings"
+    const val LOCK_SETTINGS = "lock_settings"
+    const val LAUNCHER_SETTINGS = "launcher_settings"
+}
 
 class MainActivity : ComponentActivity() {
     private val viewModel: MainViewModel by viewModels()
@@ -63,6 +76,9 @@ class MainActivity : ComponentActivity() {
                 accentTint = settings.accentTint,
                 animationSpeed = settings.animationSpeed,
                 hapticsEnabled = settings.hapticsEnabled,
+                reduceMotionOverride = settings.reduceMotionOverride,
+                museEyeTracking = settings.museEyeTrackingEnabled,
+                museBlink = settings.museBlinkEnabled,
             ) {
                 PebbleRootApp(
                     viewModel = viewModel,
@@ -98,49 +114,62 @@ private fun PebbleRootApp(
     val appliedState by viewModel.appliedState.collectAsStateWithLifecycle()
 
     // SAF Activity launchers
-    val zipImportLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.OpenDocument(),
-    ) { uri ->
+    val zipImportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) viewModel.importZipPack(uri)
     }
-
-    val imageImportLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.GetContent(),
-    ) { uri ->
+    val imageImportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
         if (uri != null) viewModel.importSourceImageForEditor(uri)
     }
-
-    val pebbleImportLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.OpenDocument(),
-    ) { uri ->
+    val wallpaperImportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        if (uri != null) viewModel.importCustomWallpaper(uri)
+    }
+    val pebbleImportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) viewModel.importPebbleOrBackup(uri)
     }
-
-    val backupCreateLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.CreateDocument("application/json"),
-    ) { uri ->
+    val backupCreateLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
         if (uri != null) viewModel.writeBackupToUri(uri)
     }
+    val apkSaveLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("application/vnd.android.package-archive"),
+    ) { uri ->
+        if (uri != null) viewModel.saveLastApkToUri(uri)
+    }
 
-    // Back press on Home plays Pebb goodbye animation then exits cleanly.
+    // Back press on Home plays MUSE goodbye animation then exits cleanly.
     BackHandler(enabled = currentRoute == NavTab.HOME.route && !uiState.bootVisible && !uiState.isExiting) {
         viewModel.triggerExit(onFinishApp)
     }
 
-    // Auto-dismiss transient toast pills
     LaunchedEffect(uiState.toastMessage) {
         if (uiState.toastMessage != null) {
-            delay(2800L)
+            delay(3000L)
             viewModel.dismissToast()
         }
     }
 
     fun navigateToTab(tab: NavTab) {
+        // When explicitly tapping the Create tab pill, clear any stale editing session
+        // so the user can always create or pick ANY icon consecutively without getting stuck.
+        if (tab == NavTab.CREATE) {
+            viewModel.clearEditor()
+        }
         if (currentRoute == tab.route) return
         navController.navigate(tab.route) {
-            popUpTo(NavTab.HOME.route) { saveState = true }
+            popUpTo(NavTab.HOME.route) { saveState = false }
             launchSingleTop = true
-            restoreState = true
+        }
+    }
+
+    fun navigateToExtra(route: String) {
+        if (currentRoute == route) return
+        navController.navigate(route) {
+            launchSingleTop = true
+        }
+    }
+
+    fun openEditorRoute() {
+        navController.navigate(NavTab.CREATE.route) {
+            launchSingleTop = true
         }
     }
 
@@ -166,11 +195,8 @@ private fun PebbleRootApp(
                         onGoPacks = { navigateToTab(NavTab.PACKS) },
                         onGoSettings = { navigateToTab(NavTab.SETTINGS) },
                         onOpenRecentStyle = { style ->
-                            val match = uiState.installedApps.firstOrNull { it.packageName == style.packageName }
-                            if (match != null) {
-                                viewModel.openEditorForApp(match)
-                                navigateToTab(NavTab.CREATE)
-                            }
+                            viewModel.openEditorForStyle(style)
+                            openEditorRoute()
                         },
                         onExitApp = { viewModel.triggerExit(onFinishApp) },
                     )
@@ -190,11 +216,11 @@ private fun PebbleRootApp(
                         onEditAppWithPackIcon = { appInfo, packId, drawable ->
                             viewModel.selectPack(null)
                             viewModel.openEditorForApp(appInfo, packId to drawable)
-                            navigateToTab(NavTab.CREATE)
+                            openEditorRoute()
                         },
                         onEditUnmatchedApp = { appInfo ->
                             viewModel.openEditorForApp(appInfo)
-                            navigateToTab(NavTab.CREATE)
+                            openEditorRoute()
                         },
                     )
                 }
@@ -204,7 +230,13 @@ private fun PebbleRootApp(
                         uiState = uiState,
                         savedSwatches = settings.savedSwatches,
                         resolveSourceBitmap = viewModel::resolveSourceBitmap,
-                        onBack = { navigateToTab(NavTab.HOME) },
+                        onBack = {
+                            if (uiState.editorStyle != null) {
+                                viewModel.clearEditor()
+                            } else {
+                                navController.popBackStack()
+                            }
+                        },
                         onSelectApp = viewModel::openEditorForApp,
                         onUpdateStyle = viewModel::updateEditorStyle,
                         onPushUndo = viewModel::pushUndoCheckpoint,
@@ -216,8 +248,11 @@ private fun PebbleRootApp(
                         onAddSwatch = viewModel::addSavedSwatch,
                         onCopyStyle = viewModel::copyCurrentStyle,
                         onPasteStyle = viewModel::pasteCopiedStyle,
-                        onSave = viewModel::saveEditorIcon,
+                        onSave = { viewModel.saveEditorIcon(andClearForNext = false) },
+                        onSaveAndNew = { viewModel.saveEditorIcon(andClearForNext = true) },
+                        onCreateCustomNew = { viewModel.createNewCustomIcon() },
                         onBatchApply = viewModel::batchApplyCurrentStyle,
+                        mascotEnabled = settings.mascotEnabled,
                     )
                 }
 
@@ -225,29 +260,130 @@ private fun PebbleRootApp(
                     ApplyScreen(
                         uiState = uiState,
                         customStyles = customStyles,
+                        appliedState = appliedState,
                         mascotEnabled = settings.mascotEnabled,
                         onApplyToLauncher = viewModel::applyToLauncher,
+                        onUnapplyAll = viewModel::unapplyAllIcons,
                         onPinShortcut = viewModel::pinShortcut,
+                        onExportStandaloneApk = { name, ver -> viewModel.exportStandaloneApk(name, ver) },
+                        onSaveApkToFiles = {
+                            val fname = uiState.apkExportState.lastResult?.fileName ?: "PebblePack.apk"
+                            apkSaveLauncher.launch(fname)
+                        },
+                        onShareApk = viewModel::shareLastApk,
+                        onInstallApk = viewModel::installLastApk,
                         onExportZip = viewModel::exportIconPackZip,
                         onSharePebble = viewModel::sharePebbleRecipes,
                         onImportPebble = { pebbleImportLauncher.launch(arrayOf("application/json", "*/*")) },
                         onBackup = { backupCreateLauncher.launch("pebble_backup.pebble") },
                         onRestore = { pebbleImportLauncher.launch(arrayOf("application/json", "*/*")) },
+                        onOpenLauncherSettings = { navigateToExtra(ExtraRoutes.LAUNCHER_SETTINGS) },
                     )
                 }
 
                 composable(NavTab.SETTINGS.route) {
                     SettingsScreen(
                         settings = settings,
-                        launchers = uiState.launchers,
+                        savedIconCount = customStyles.size,
+                        storageUsageMb = uiState.storageUsageMb,
+                        checkingUpdate = uiState.checkingUpdate,
+                        updateStatusMessage = uiState.updateStatusMessage,
+                        onOpenIcons = { navigateToExtra(ExtraRoutes.ICONS) },
+                        onOpenHomeSettings = { navigateToExtra(ExtraRoutes.HOME_SETTINGS) },
+                        onOpenLockSettings = { navigateToExtra(ExtraRoutes.LOCK_SETTINGS) },
+                        onOpenWallpapers = { navigateToExtra(ExtraRoutes.WALLPAPERS) },
+                        onOpenLauncherSettings = { navigateToExtra(ExtraRoutes.LAUNCHER_SETTINGS) },
+                        onOpenApplyExport = { navigateToTab(NavTab.APPLY) },
                         onThemeModeChange = viewModel::setThemeMode,
                         onAccentTintChange = viewModel::setAccentTint,
                         onMascotEnabledChange = viewModel::setMascotEnabled,
                         onBootAnimChange = viewModel::setBootAnimationEnabled,
+                        onMuseEyeTrackingChange = viewModel::setMuseEyeTracking,
+                        onMuseBlinkChange = viewModel::setMuseBlink,
+                        onReduceMotionChange = viewModel::setReduceMotionOverride,
                         onAnimationSpeedChange = viewModel::setAnimationSpeed,
                         onHapticsChange = viewModel::setHapticsEnabled,
-                        onDefaultLauncherChange = viewModel::setDefaultLauncher,
                         onClearCache = viewModel::clearIconCache,
+                        onResetCustomization = viewModel::resetAllCustomization,
+                        onCheckUpdates = viewModel::checkForUpdates,
+                    )
+                }
+
+                // Direct Icons Management Hub (opened from Settings -> Icons)
+                composable(ExtraRoutes.ICONS) {
+                    IconLibraryScreen(
+                        customStyles = customStyles,
+                        mascotEnabled = settings.mascotEnabled,
+                        onBack = { navController.popBackStack() },
+                        onCreateNew = {
+                            viewModel.clearEditor()
+                            openEditorRoute()
+                        },
+                        onEditIcon = { style ->
+                            viewModel.openEditorForStyle(style)
+                            openEditorRoute()
+                        },
+                        onToggleFavorite = viewModel::toggleIconFavorite,
+                        onDuplicateIcon = viewModel::duplicateIcon,
+                        onRenameIcon = viewModel::renameIcon,
+                        onSetCategory = viewModel::setIconCategory,
+                        onDeleteIcons = viewModel::deleteIcons,
+                        onExportSelectedApk = { selected ->
+                            viewModel.exportStandaloneApk("Selected Pebble Icons", "1.0.0", selected)
+                            navigateToTab(NavTab.APPLY)
+                        },
+                        onExportCompleteApk = {
+                            viewModel.exportStandaloneApk("My Pebble Pack", "1.0.0", customStyles)
+                            navigateToTab(NavTab.APPLY)
+                        },
+                    )
+                }
+
+                composable(ExtraRoutes.WALLPAPERS) {
+                    WallpaperStudioScreen(
+                        settings = settings,
+                        customWallpapers = uiState.customWallpapers,
+                        mascotEnabled = settings.mascotEnabled,
+                        onBack = { navController.popBackStack() },
+                        onImportWallpaper = { wallpaperImportLauncher.launch("image/*") },
+                        onToggleFavorite = viewModel::toggleWallpaperFavorite,
+                        onAppliedWallpaper = viewModel::onWallpaperApplied,
+                    )
+                }
+
+                composable(ExtraRoutes.HOME_SETTINGS) {
+                    HomeScreenSettingsScreen(
+                        settings = settings,
+                        packs = uiState.packs,
+                        onBack = { navController.popBackStack() },
+                        onIconSizeChange = viewModel::setHomeIconSize,
+                        onShowLabelsChange = viewModel::setHomeShowLabels,
+                        onShapeChange = viewModel::setHomeDefaultShape,
+                        onSelectedPackChange = viewModel::setHomeSelectedPack,
+                        onOpenIcons = { navigateToExtra(ExtraRoutes.ICONS) },
+                        onOpenWallpapers = { navigateToExtra(ExtraRoutes.WALLPAPERS) },
+                    )
+                }
+
+                composable(ExtraRoutes.LOCK_SETTINGS) {
+                    LockScreenSettingsScreen(
+                        settings = settings,
+                        onBack = { navController.popBackStack() },
+                        onClockStyleChange = viewModel::setLockClockStyle,
+                        onClockColorChange = viewModel::setLockClockColor,
+                        onClockScaleChange = viewModel::setLockClockScale,
+                        onOpenWallpapers = { navigateToExtra(ExtraRoutes.WALLPAPERS) },
+                    )
+                }
+
+                composable(ExtraRoutes.LAUNCHER_SETTINGS) {
+                    LauncherSettingsScreen(
+                        settings = settings,
+                        launchers = uiState.launchers,
+                        mascotEnabled = settings.mascotEnabled,
+                        onBack = { navController.popBackStack() },
+                        onSelectPreferred = viewModel::setDefaultLauncher,
+                        onApplyToLauncher = viewModel::applyToLauncher,
                     )
                 }
             }
@@ -255,7 +391,11 @@ private fun PebbleRootApp(
             // Floating Bottom Pill Navigation
             if (!uiState.bootVisible && !uiState.isExiting) {
                 FloatingPillNavBar(
-                    currentRoute = currentRoute,
+                    currentRoute = when (currentRoute) {
+                        ExtraRoutes.ICONS, ExtraRoutes.WALLPAPERS, ExtraRoutes.HOME_SETTINGS,
+                        ExtraRoutes.LOCK_SETTINGS, ExtraRoutes.LAUNCHER_SETTINGS -> NavTab.SETTINGS.route
+                        else -> currentRoute
+                    },
                     onSelect = ::navigateToTab,
                     modifier = Modifier.align(Alignment.BottomCenter),
                 )
@@ -285,7 +425,6 @@ private fun PebbleRootApp(
                 }
             }
 
-            // Boot Splash Overlay (Pebb drop + wave + real loading progress pill)
             BootSplashOverlay(
                 visible = uiState.bootVisible,
                 progress = uiState.bootProgress,
@@ -294,7 +433,6 @@ private fun PebbleRootApp(
                 onSkip = viewModel::skipBoot,
             )
 
-            // Goodbye Exit Overlay
             ExitGoodbyeOverlay(
                 visible = uiState.isExiting,
                 mascotEnabled = settings.mascotEnabled,

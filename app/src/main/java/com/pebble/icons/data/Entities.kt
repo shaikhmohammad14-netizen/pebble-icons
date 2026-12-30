@@ -18,7 +18,7 @@ data class IconStyle(
     val sourceGlyphKey: String? = null,
     val sourceEmojiText: String? = null,
     val sourceImagePath: String? = null,
-    // Backdrop configuration (NO shape/mask selector!)
+    // Backdrop configuration
     val backdropType: String = "GRADIENT", // SOLID, GRADIENT, MESH, GLASS, TRANSPARENT
     val gradientStyle: String = "LINEAR", // LINEAR, RADIAL, SWEEP
     val gradientAngleDeg: Float = 135f,
@@ -45,6 +45,10 @@ data class IconStyle(
     // Persisted rendered PNG path (512px)
     val renderedPngPath: String? = null,
     val updatedAtMs: Long = System.currentTimeMillis(),
+    // v2 additive fields (preserved via non-destructive migration 1 -> 2)
+    val shapeType: String = "PEBBLE", // ORIGINAL, PEBBLE, ROUNDED, CIRCLE, TEARDROP
+    val isFavorite: Boolean = false,
+    val category: String = "Custom", // Apps, Social, Media, Tools, System, Custom
 )
 
 @Entity(
@@ -73,7 +77,7 @@ data class LayerEntity(
 
 @Entity(tableName = "packs")
 data class PackEntity(
-    @PrimaryKey val packId: String, // package name for installed packs, or "zip:<uuid>" for imported
+    @PrimaryKey val packId: String,
     val name: String,
     val packageName: String,
     val versionName: String = "1.0",
@@ -96,6 +100,7 @@ data class AppliedState(
     val lastLauncherPackage: String = "",
     val appliedCount: Int = 0,
     val pinnedPackagesCsv: String = "",
+    val isApplied: Boolean = false,
 )
 
 data class InstalledAppInfo(

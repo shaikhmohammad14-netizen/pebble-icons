@@ -14,25 +14,49 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.AccessibilityNew
+import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.DeleteSweep
+import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.material.icons.rounded.Palette
+import androidx.compose.material.icons.rounded.PrivacyTip
+import androidx.compose.material.icons.rounded.RestartAlt
+import androidx.compose.material.icons.rounded.RocketLaunch
 import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material.icons.rounded.SystemUpdate
+import androidx.compose.material.icons.rounded.Wallpaper
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
+import com.pebble.icons.BuildConfig
 import com.pebble.icons.data.UserSettings
-import com.pebble.icons.export.DetectedLauncher
 import com.pebble.icons.ui.components.FloatingTopBar
 import com.pebble.icons.ui.components.FullPillShape
+import com.pebble.icons.ui.components.MediumCardShape
+import com.pebble.icons.ui.components.MuseMascot
+import com.pebble.icons.ui.components.MuseState
 import com.pebble.icons.ui.components.PebbleCard
 import com.pebble.icons.ui.components.PillButton
 import com.pebble.icons.ui.components.PillChip
@@ -48,46 +72,85 @@ import com.pebble.icons.ui.theme.ThemeMode
 @Composable
 fun SettingsScreen(
     settings: UserSettings,
-    launchers: List<DetectedLauncher>,
+    savedIconCount: Int,
+    storageUsageMb: Float,
+    checkingUpdate: Boolean,
+    updateStatusMessage: String?,
+    onOpenIcons: () -> Unit,
+    onOpenHomeSettings: () -> Unit,
+    onOpenLockSettings: () -> Unit,
+    onOpenWallpapers: () -> Unit,
+    onOpenLauncherSettings: () -> Unit,
+    onOpenApplyExport: () -> Unit,
     onThemeModeChange: (ThemeMode) -> Unit,
     onAccentTintChange: (AccentTint) -> Unit,
     onMascotEnabledChange: (Boolean) -> Unit,
     onBootAnimChange: (Boolean) -> Unit,
+    onMuseEyeTrackingChange: (Boolean) -> Unit,
+    onMuseBlinkChange: (Boolean) -> Unit,
+    onReduceMotionChange: (Boolean) -> Unit,
     onAnimationSpeedChange: (Float) -> Unit,
     onHapticsChange: (Boolean) -> Unit,
-    onDefaultLauncherChange: (String) -> Unit,
     onClearCache: () -> Unit,
+    onResetCustomization: () -> Unit,
+    onCheckUpdates: () -> Unit,
 ) {
     val colors = PebbleTheme.colors
+    var showResetDialog by remember { mutableStateOf(false) }
 
     Box(modifier = Modifier.fillMaxSize()) {
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(
-                top = 96.dp,
-                bottom = 128.dp,
-                start = PebbleSpacing.PageMargin,
-                end = PebbleSpacing.PageMargin,
-            ),
-            verticalArrangement = Arrangement.spacedBy(PebbleSpacing.GutterLg),
+            contentPadding = PaddingValues(top = 96.dp, bottom = 132.dp, start = PebbleSpacing.PageMargin, end = PebbleSpacing.PageMargin),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            // Appearance
+            // DIRECT ICONS ACCESS (prominent card inside Settings!)
+            item {
+                PebbleCard(shape = SoftCardShape, elevation = 12.dp, onClick = onOpenIcons) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(14.dp),
+                    ) {
+                        MuseMascot(MuseState.IDLE, size = 60.dp, enabled = settings.mascotEnabled)
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("Icons", style = MaterialTheme.typography.headlineMedium, color = colors.onSurface)
+                            Text(
+                                "Manage all $savedIconCount custom icons, categories, duplicates & APK export",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = colors.onSurfaceVariant,
+                            )
+                        }
+                        Icon(Icons.Rounded.ChevronRight, null, tint = colors.primary)
+                    }
+                }
+            }
+
+            // Personalization Categories: Home Screen, Lock Screen, Wallpaper, Preferred Launcher
             item {
                 PebbleCard(shape = SoftCardShape, elevation = 10.dp) {
-                    SectionHeader(title = "Appearance")
-                    Spacer(Modifier.height(12.dp))
+                    SectionHeader("Personalization")
+                    Spacer(Modifier.height(10.dp))
+                    SettingsNavRow("Home Screen", "Icon size, labels, shape & active pack", Icons.Rounded.Home, colors.primary, onOpenHomeSettings)
+                    SettingsNavRow("Lock Screen", "Clock style previews, tint & compatibility", Icons.Rounded.Lock, colors.secondary, onOpenLockSettings)
+                    SettingsNavRow("Wallpaper", "Browse, import, crop & set Home / Lock", Icons.Rounded.Wallpaper, colors.tertiary, onOpenWallpapers)
+                    SettingsNavRow("Preferred Launcher", "Compatible launchers, apply & troubleshooting", Icons.Rounded.RocketLaunch, colors.success, onOpenLauncherSettings)
+                }
+            }
+
+            // Appearance (Light / Dark / System + Accent)
+            item {
+                PebbleCard(shape = SoftCardShape, elevation = 10.dp) {
+                    SectionHeader("Appearance")
+                    Spacer(Modifier.height(10.dp))
                     Text("Theme Mode", style = MaterialTheme.typography.labelSmall, color = colors.onSurfaceVariant)
                     Spacer(Modifier.height(8.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         ThemeMode.entries.forEach { mode ->
-                            PillChip(
-                                text = mode.label,
-                                selected = settings.themeMode == mode,
-                                onClick = { onThemeModeChange(mode) },
-                            )
+                            PillChip(mode.label, settings.themeMode == mode, { onThemeModeChange(mode) })
                         }
                     }
-                    Spacer(Modifier.height(16.dp))
+                    Spacer(Modifier.height(14.dp))
                     Text("Accent Tint", style = MaterialTheme.typography.labelSmall, color = colors.onSurfaceVariant)
                     Spacer(Modifier.height(8.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -97,14 +160,10 @@ fun SettingsScreen(
                             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                                 Box(
                                     modifier = Modifier
-                                        .size(40.dp)
+                                        .size(38.dp)
                                         .clip(CircleShape)
                                         .background(swatch)
-                                        .border(
-                                            if (selected) 3.dp else 1.dp,
-                                            if (selected) colors.onSurface else colors.outlineVariant,
-                                            CircleShape,
-                                        )
+                                        .border(if (selected) 3.dp else 1.dp, if (selected) colors.onSurface else colors.outlineVariant, CircleShape)
                                         .clickable { onAccentTintChange(tint) },
                                 )
                                 Spacer(Modifier.height(4.dp))
@@ -115,30 +174,21 @@ fun SettingsScreen(
                 }
             }
 
-            // Mascot & Motion
+            // MUSE Mascot, Motion & Accessibility
             item {
                 PebbleCard(shape = SoftCardShape, elevation = 10.dp) {
-                    SectionHeader(title = "Pebb & Motion")
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Icon(Icons.Rounded.AccessibilityNew, null, tint = colors.primary)
+                        Text("MUSE, Motion & Accessibility", style = MaterialTheme.typography.headlineMedium, color = colors.onSurface)
+                    }
                     Spacer(Modifier.height(8.dp))
-                    SettingSwitchRow(
-                        title = "Show Pebb Mascot",
-                        subtitle = "Replace with static studio logo when off",
-                        checked = settings.mascotEnabled,
-                        onCheckedChange = onMascotEnabledChange,
-                    )
-                    SettingSwitchRow(
-                        title = "Boot & Exit Animation",
-                        subtitle = "Pebb wave splash on cold open and goodbye on exit",
-                        checked = settings.bootAnimationEnabled,
-                        onCheckedChange = onBootAnimChange,
-                    )
-                    SettingSwitchRow(
-                        title = "Haptic Feedback",
-                        subtitle = "Gentle tactile pulse on pill taps",
-                        checked = settings.hapticsEnabled,
-                        onCheckedChange = onHapticsChange,
-                    )
-                    Spacer(Modifier.height(8.dp))
+                    SettingSwitchRow("Show 3D MUSE Mascot", "Replaces with static logo when turned off", settings.mascotEnabled, onMascotEnabledChange)
+                    SettingSwitchRow("Natural Blinking", "Subtle periodic blinks when idle", settings.museBlinkEnabled, onMuseBlinkChange)
+                    SettingSwitchRow("Touch Eye Tracking", "MUSE subtly tracks gestures near her", settings.museEyeTrackingEnabled, onMuseEyeTrackingChange)
+                    SettingSwitchRow("Boot & Exit Animations", "Splash wave on open and goodbye on exit", settings.bootAnimationEnabled, onBootAnimChange)
+                    SettingSwitchRow("Reduce Motion", "Force calm fades regardless of system setting", settings.reduceMotionOverride, onReduceMotionChange)
+                    SettingSwitchRow("Haptic Feedback", "Gentle tactile pulse on pill controls", settings.hapticsEnabled, onHapticsChange)
+                    Spacer(Modifier.height(6.dp))
                     PillSlider(
                         label = "Animation Speed",
                         valueText = "${String.format("%.1f", settings.animationSpeed)}×",
@@ -149,87 +199,85 @@ fun SettingsScreen(
                 }
             }
 
-            // Default Launcher
-            if (launchers.isNotEmpty()) {
-                item {
-                    PebbleCard(shape = SoftCardShape, elevation = 10.dp) {
-                        SectionHeader(title = "Preferred Launcher")
-                        Spacer(Modifier.height(10.dp))
-                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            launchers.forEach { launcher ->
-                                val selected = settings.defaultLauncherPackage == launcher.packageName ||
-                                    (settings.defaultLauncherPackage.isBlank() && launcher.isDefault)
-                                Surface(
-                                    shape = FullPillShape,
-                                    color = if (selected) colors.primary.copy(alpha = 0.14f) else colors.surfaceContainerLow,
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .clip(FullPillShape)
-                                        .clickable { onDefaultLauncherChange(launcher.packageName) },
-                                ) {
-                                    Row(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .padding(horizontal = 16.dp, vertical = 12.dp),
-                                        horizontalArrangement = Arrangement.SpaceBetween,
-                                        verticalAlignment = Alignment.CenterVertically,
-                                    ) {
-                                        Text(launcher.label, style = MaterialTheme.typography.labelLarge, color = colors.onSurface)
-                                        Text(
-                                            if (selected) "Selected" else "Choose",
-                                            style = MonoSmStyle,
-                                            color = if (selected) colors.primary else colors.onSurfaceVariant,
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-
-            // Storage & Cache
+            // Storage, Export & Reset
             item {
                 PebbleCard(shape = SoftCardShape, elevation = 10.dp) {
-                    SectionHeader(title = "Storage")
-                    Spacer(Modifier.height(10.dp))
+                    SectionHeader("Storage & Data")
+                    Spacer(Modifier.height(6.dp))
+                    Text(
+                        "App assets & exports: ${String.format("%.1f", storageUsageMb)} MB",
+                        style = MonoSmStyle,
+                        color = colors.onSurfaceVariant,
+                    )
+                    Spacer(Modifier.height(12.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                        PillButton(
+                            text = "Clear Cache",
+                            icon = Icons.Rounded.DeleteSweep,
+                            onClick = onClearCache,
+                            containerColor = colors.surfaceContainer,
+                            contentColor = colors.onSurface,
+                            elevation = 0.dp,
+                            modifier = Modifier.weight(1f),
+                        )
+                        PillButton(
+                            text = "Import / Export",
+                            icon = Icons.Rounded.RocketLaunch,
+                            onClick = onOpenApplyExport,
+                            containerColor = colors.surfaceContainer,
+                            contentColor = colors.primary,
+                            elevation = 0.dp,
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+                    Spacer(Modifier.height(8.dp))
                     PillButton(
-                        text = "Clear Icon Cache",
-                        icon = Icons.Rounded.DeleteSweep,
-                        onClick = onClearCache,
-                        containerColor = colors.surfaceContainer,
-                        contentColor = colors.onSurface,
+                        text = "Reset All Customization",
+                        icon = Icons.Rounded.RestartAlt,
+                        onClick = { showResetDialog = true },
+                        containerColor = colors.errorContainer.copy(alpha = 0.72f),
+                        contentColor = colors.error,
                         elevation = 0.dp,
                         modifier = Modifier.fillMaxWidth(),
                     )
                 }
             }
 
-            // About & Licenses
+            // Privacy, Updates & About
             item {
                 PebbleCard(shape = SoftCardShape, elevation = 10.dp) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        androidx.compose.material3.Icon(
-                            imageVector = Icons.Rounded.Info,
-                            contentDescription = null,
-                            tint = colors.primary,
-                        )
-                        Text("About Pebble Icons", style = MaterialTheme.typography.headlineMedium)
+                        Icon(Icons.Rounded.PrivacyTip, null, tint = colors.success)
+                        Text("Privacy & About Pebble", style = MaterialTheme.typography.headlineMedium, color = colors.onSurface)
                     }
                     Spacer(Modifier.height(8.dp))
-                    Text("Version 1.0.0 · Personal Offline Studio", style = MonoSmStyle, color = colors.primary)
+                    Text("Version ${BuildConfig.VERSION_NAME} (build ${BuildConfig.VERSION_CODE})", style = MonoSmStyle, color = colors.primary)
                     Spacer(Modifier.height(6.dp))
                     Text(
-                        "Ad-free, fully offline, zero tracking, no accounts. Fonts: Plus Jakarta Sans, Rubik, Red Hat Mono (SIL OFL 1.1). Built with Kotlin, Jetpack Compose, Material 3, Room, and DataStore.",
+                        "No ads, no analytics, no accounts. All icons, wallpapers, and APK exports stay locally on your phone. Network is used only if you tap Check for Updates.",
                         style = MaterialTheme.typography.bodyMedium,
                         color = colors.onSurfaceVariant,
                     )
-                    Spacer(Modifier.height(6.dp))
-                    Text(
-                        "Note: On-device installable icon-pack APK building is out of scope for v1; export Icon Pack API .zip archives or pin shortcuts directly.",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = colors.onSurfaceVariant,
+                    Spacer(Modifier.height(10.dp))
+                    PillButton(
+                        text = if (checkingUpdate) "Checking…" else "Check for Updates",
+                        icon = Icons.Rounded.SystemUpdate,
+                        enabled = !checkingUpdate,
+                        onClick = onCheckUpdates,
+                        containerColor = colors.surfaceContainer,
+                        contentColor = colors.onSurface,
+                        elevation = 0.dp,
+                        modifier = Modifier.fillMaxWidth(),
                     )
+                    if (!updateStatusMessage.isNullOrBlank()) {
+                        Spacer(Modifier.height(8.dp))
+                        Text(updateStatusMessage, style = MonoSmStyle, color = colors.primary)
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Icon(Icons.Rounded.Info, null, tint = colors.onSurfaceVariant, modifier = Modifier.size(16.dp))
+                        Text("Fonts: Plus Jakarta Sans, Rubik, Red Hat Mono (SIL OFL 1.1)", style = MaterialTheme.typography.labelSmall, color = colors.onSurfaceVariant)
+                    }
                 }
             }
         }
@@ -242,6 +290,67 @@ fun SettingsScreen(
             modifier = Modifier.align(Alignment.TopCenter),
         )
     }
+
+    if (showResetDialog) {
+        AlertDialog(
+            onDismissRequest = { showResetDialog = false },
+            containerColor = colors.surfaceContainerLowest,
+            titleContentColor = colors.onSurface,
+            textContentColor = colors.onSurfaceVariant,
+            title = { Text("Reset Customization?") },
+            text = { Text("Clears all saved icon styles, rendered PNGs, and Home/Lock customization preferences. Installed apps and packs are untouched.") },
+            confirmButton = {
+                TextButton(onClick = { showResetDialog = false; onResetCustomization() }) {
+                    Text("Reset", color = colors.error)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showResetDialog = false }) { Text("Cancel") }
+            },
+        )
+    }
+}
+
+@Composable
+private fun SettingsNavRow(
+    title: String,
+    subtitle: String,
+    icon: ImageVector,
+    iconTint: Color,
+    onClick: () -> Unit,
+) {
+    val colors = PebbleTheme.colors
+    Surface(
+        shape = MediumCardShape,
+        color = colors.surfaceContainerLow,
+        border = androidx.compose.foundation.BorderStroke(1.dp, colors.glassBorder),
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 4.dp)
+            .clip(MediumCardShape)
+            .clickable(onClick = onClick),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
+                Box(
+                    modifier = Modifier.size(38.dp).clip(RoundedCornerShape(12.dp)).background(iconTint.copy(alpha = 0.16f)),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(icon, null, tint = iconTint, modifier = Modifier.size(20.dp))
+                }
+                Spacer(Modifier.width(12.dp))
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(title, style = MaterialTheme.typography.titleMedium, color = colors.onSurface)
+                    Text(subtitle, style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant, maxLines = 1)
+                }
+            }
+            Icon(Icons.Rounded.ChevronRight, null, tint = colors.onSurfaceVariant)
+        }
+    }
 }
 
 @Composable
@@ -253,9 +362,7 @@ private fun SettingSwitchRow(
 ) {
     val colors = PebbleTheme.colors
     Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(vertical = 6.dp),
+        modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {

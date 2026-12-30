@@ -113,28 +113,37 @@ fun IconEditorScreen(
     onCopyStyle: () -> Unit,
     onPasteStyle: () -> Unit,
     onSave: () -> Unit,
+    onSaveAndNew: () -> Unit,
+    onCreateCustomNew: () -> Unit,
     onBatchApply: (Set<String>) -> Unit,
+    mascotEnabled: Boolean = true,
 ) {
     val style = uiState.editorStyle
     if (style == null) {
         AppPickerView(
             apps = uiState.installedApps,
+            mascotEnabled = mascotEnabled,
             onBack = onBack,
             onPickApp = onSelectApp,
+            onCreateCustomNew = onCreateCustomNew,
         )
         return
     }
 
+    // Ensure Android system Back inside the editor cleanly closes this icon session.
+    androidx.activity.compose.BackHandler(onBack = onBack)
+
     val colors = PebbleTheme.colors
     val context = LocalContext.current
-    var activeTab by remember { mutableStateOf(EditorTab.BACKDROP) }
-    var compareMode by remember { mutableStateOf(false) }
-    var homeMockMode by remember { mutableStateOf(false) }
-    var adaptivePreviewMode by remember { mutableStateOf(false) }
-    var previewSizePx by remember { mutableFloatStateOf(128f) }
-    var eyedropperArmed by remember { mutableStateOf(false) }
-    var showBatchDialog by remember { mutableStateOf(false) }
-    var showAppPickerDialog by remember { mutableStateOf(false) }
+    val sessionKey = uiState.editorSessionId
+    var activeTab by remember(sessionKey) { mutableStateOf(EditorTab.BACKDROP) }
+    var compareMode by remember(sessionKey) { mutableStateOf(false) }
+    var homeMockMode by remember(sessionKey) { mutableStateOf(false) }
+    var adaptivePreviewMode by remember(sessionKey) { mutableStateOf(false) }
+    var previewSizePx by remember(sessionKey) { mutableFloatStateOf(128f) }
+    var eyedropperArmed by remember(sessionKey) { mutableStateOf(false) }
+    var showBatchDialog by remember(sessionKey) { mutableStateOf(false) }
+    var showAppPickerDialog by remember(sessionKey) { mutableStateOf(false) }
 
     val sourceBitmap = remember(style.packageName, style.sourceType, style.sourcePackId, style.sourceDrawableName, style.sourceImagePath) {
         resolveSourceBitmap(style, 256)
@@ -515,6 +524,15 @@ fun IconEditorScreen(
                             modifier = Modifier.weight(1f),
                         )
                     }
+                    Spacer(Modifier.height(8.dp))
+                    PillButton(
+                        text = "Save & Create Another",
+                        onClick = onSaveAndNew,
+                        containerColor = colors.surfaceContainer,
+                        contentColor = colors.primary,
+                        elevation = 0.dp,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
                 }
             }
         }
@@ -780,6 +798,16 @@ private fun BackdropControls(
     val currentColors = remember(style.backdropColorsCsv) { IconRenderer.parseColorsCsv(style.backdropColorsCsv) }
 
     Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        Text("Icon Shape", style = MaterialTheme.typography.labelSmall, color = colors.onSurfaceVariant)
+        Row(
+            modifier = Modifier.horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            listOf("PEBBLE" to "Pebble", "ROUNDED" to "Rounded", "CIRCLE" to "Circle", "TEARDROP" to "Teardrop", "ORIGINAL" to "Original")
+                .forEach { (key, label) ->
+                    PillChip(label, style.shapeType == key, { onUpdateStyle(true) { it.copy(shapeType = key) } })
+                }
+        }
         Text("Fill Type", style = MaterialTheme.typography.labelSmall, color = colors.onSurfaceVariant)
         Row(
             modifier = Modifier.horizontalScroll(rememberScrollState()),
@@ -1070,8 +1098,10 @@ private fun EffectsControls(
 @Composable
 private fun AppPickerView(
     apps: List<InstalledAppInfo>,
+    mascotEnabled: Boolean,
     onBack: () -> Unit,
     onPickApp: (InstalledAppInfo) -> Unit,
+    onCreateCustomNew: () -> Unit,
 ) {
     val colors = PebbleTheme.colors
     var search by remember { mutableStateOf("") }
@@ -1085,14 +1115,33 @@ private fun AppPickerView(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(top = 96.dp, start = PebbleSpacing.PageMargin, end = PebbleSpacing.PageMargin),
+                .statusBarsPadding()
+                .padding(top = 16.dp, start = PebbleSpacing.PageMargin, end = PebbleSpacing.PageMargin),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Text(
-                text = "Pick an app to customize",
-                style = MaterialTheme.typography.headlineMedium,
-                color = colors.onSurface,
-            )
+            PebbleCard(shape = SoftCardShape, elevation = 10.dp, contentPadding = PaddingValues(16.dp)) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    com.pebble.icons.ui.components.MuseMascot(
+                        state = com.pebble.icons.ui.components.MuseState.WAVE,
+                        size = 58.dp,
+                        enabled = mascotEnabled,
+                    )
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text("Create or Edit Icon", style = MaterialTheme.typography.headlineMedium, color = colors.onSurface)
+                        Text("Pick any app below or create a fresh custom icon.", style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
+                    }
+                }
+                Spacer(Modifier.height(10.dp))
+                PillButton(
+                    text = "Create Blank Custom Icon",
+                    onClick = onCreateCustomNew,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
             PillSearchBar(
                 query = search,
                 onQueryChange = { search = it },
@@ -1115,7 +1164,7 @@ private fun AppPickerView(
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Column(modifier = Modifier.weight(1f)) {
-                                Text(appInfo.label, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text(appInfo.label, style = MaterialTheme.typography.titleMedium, color = colors.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 Text(appInfo.packageName, style = MonoSmStyle, color = colors.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             }
                             PillButton(
@@ -1140,9 +1189,13 @@ private fun BatchApplyDialog(
     onDismiss: () -> Unit,
     onApply: (Set<String>) -> Unit,
 ) {
+    val colors = PebbleTheme.colors
     var selected by remember { mutableStateOf(setOf<String>()) }
     AlertDialog(
         onDismissRequest = onDismiss,
+        containerColor = colors.surfaceContainerLowest,
+        titleContentColor = colors.onSurface,
+        textContentColor = colors.onSurface,
         title = { Text("Batch Apply Style (${selected.size})") },
         text = {
             Column {
@@ -1172,7 +1225,7 @@ private fun BatchApplyDialog(
                                     selected = if (it) selected + appInfo.packageName else selected - appInfo.packageName
                                 },
                             )
-                            Text(appInfo.label, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(appInfo.label, color = colors.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                     }
                 }
