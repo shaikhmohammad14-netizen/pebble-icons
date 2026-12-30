@@ -1,0 +1,26 @@
+# Gradle / Android build artifacts
+.gradle/
+build/
+app/build/
+local.properties
+*.iml
+.idea/
+.DS_Store
+.kotlin/
+release/*.apk
+
+# Keystores / secrets
+*.jks
+*.keystore
+
+# VM dotfiles & staged uploads
+upload/
+.cache/
+.gemini/
+.android/
+.npm/
+.local/
+.gitconfig
+.bashrc
+.bash_logout
+.profile

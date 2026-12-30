@@ -1,0 +1,291 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Packs Library — Pebble Icons</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'success': '#15803D',
+        'on-success': '#FFFFFF',
+        'light-primary': '#004AC6',
+        'light-on-primary': '#FFFFFF',
+        'light-primary-container': '#2563EB',
+        'light-on-primary-container': '#EEEFFF',
+        'light-secondary': '#855300',
+        'light-on-secondary': '#FFFFFF',
+        'light-secondary-container': '#FEA619',
+        'light-on-secondary-container': '#3B2200',
+        'light-tertiary': '#A60063',
+        'light-on-tertiary': '#FFFFFF',
+        'light-tertiary-container': '#C8297D',
+        'light-on-tertiary-container': '#FFECF0',
+        'light-error': '#BA1A1A',
+        'light-on-error': '#FFFFFF',
+        'light-error-container': '#FFDAD6',
+        'light-on-error-container': '#93000A',
+        'light-background': '#FAF8FF',
+        'light-on-background': '#191B23',
+        'light-surface': '#FAF8FF',
+        'light-surface-dim': '#D9D9E5',
+        'light-surface-bright': '#FAF8FF',
+        'light-surface-container-lowest': '#FFFFFF',
+        'light-surface-container-low': '#F3F3FE',
+        'light-surface-container': '#EDEDF9',
+        'light-surface-container-high': '#E7E7F3',
+        'light-surface-container-highest': '#E1E2ED',
+        'light-on-surface': '#191B23',
+        'light-surface-variant': '#DFE1F4',
+        'light-on-surface-variant': '#434655',
+        'light-outline': '#737686',
+        'light-outline-variant': '#C3C6D7',
+        'light-inverse-surface': '#2E3039',
+        'light-inverse-on-surface': '#F0F0FB',
+        'light-inverse-primary': '#B4C5FF',
+        'dark-primary': '#B4C5FF',
+        'dark-on-primary': '#002A78',
+        'dark-primary-container': '#2563EB',
+        'dark-on-primary-container': '#EEEFFF',
+        'dark-secondary': '#FFB95F',
+        'dark-on-secondary': '#472A00',
+        'dark-secondary-container': '#EE9800',
+        'dark-on-secondary-container': '#3B2200',
+        'dark-tertiary': '#FFB0CD',
+        'dark-on-tertiary': '#640039',
+        'dark-tertiary-container': '#C8297D',
+        'dark-on-tertiary-container': '#FFECF0',
+        'dark-error': '#FFB4AB',
+        'dark-on-error': '#690005',
+        'dark-error-container': '#93000A',
+        'dark-on-error-container': '#FFDAD6',
+        'dark-background': '#11131B',
+        'dark-on-background': '#E1E2ED',
+        'dark-surface': '#11131B',
+        'dark-surface-dim': '#11131B',
+        'dark-surface-bright': '#373942',
+        'dark-surface-container-lowest': '#0C0E16',
+        'dark-surface-container-low': '#191B23',
+        'dark-surface-container': '#1D1F27',
+        'dark-surface-container-high': '#282A32',
+        'dark-surface-container-highest': '#32343D',
+        'dark-on-surface': '#E1E2ED',
+        'dark-surface-variant': '#434655',
+        'dark-on-surface-variant': '#C3C6D7',
+        'dark-outline': '#8D90A0',
+        'dark-outline-variant': '#434655',
+        'dark-inverse-surface': '#E1E2ED',
+        'dark-inverse-on-surface': '#2E3039',
+        'dark-inverse-primary': '#0053DB',
+      },
+      borderRadius: {
+        'sm': '8px',
+        'DEFAULT': '12px',
+        'md': '16px',
+        'lg': '24px',
+        'xl': '28px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '12px',
+        'gutter-lg': '16px',
+        'gutter-xl': '24px',
+        'section': '28px',
+        'page-margin': '24px',
+      },
+      fontFamily: {
+        'display': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'headline': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'title': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'body': ['"Rubik"', 'sans-serif'],
+        'label': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'mono': ['"Red Hat Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['40px', { lineHeight: '48px', letterSpacing: '-0.5px', fontWeight: '800' }],
+        'display-lg-mobile': ['30px', { lineHeight: '36px', letterSpacing: '-0.4px', fontWeight: '800' }],
+        'headline-lg': ['34px', { lineHeight: '40px', letterSpacing: '-0.3px', fontWeight: '700' }],
+        'headline-lg-mobile': ['24px', { lineHeight: '30px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-md': ['20px', { lineHeight: '26px', letterSpacing: '-0.15px', fontWeight: '700' }],
+        'title-md': ['16px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '700' }],
+        'body-lg': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0.1px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'label-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.3px', fontWeight: '600' }],
+        'mono-sm': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '180ms',
+        'pill-spring': '280ms',
+        'sheet-enter': '320ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'pill-spring': '0ms',
+        'sheet-enter': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'cubic-bezier(0.2, 0.8, 0.2, 1)',
+        'pill-spring': 'cubic-bezier(0.34, 1.56, 0.64, 1)',
+        'sheet-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@600;700;800&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Red+Hat+Mono:wght@500&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body class="bg-light-background text-light-on-background font-body antialiased">
+  <div class="min-h-[884px] w-full max-w-md mx-auto relative bg-gradient-to-b from-light-surface-container-low via-light-background to-light-surface-container-low pb-32 pt-24 px-page-margin flex flex-col gap-gutter-xl" data-stitch-vh="min-h-[884px]===min-h-screen">
+
+    <!-- Floating Top Pill Bar -->
+    <header class="fixed top-4 left-0 right-0 z-30 max-w-md mx-auto px-page-margin">
+      <div class="flex items-center justify-between rounded-full bg-light-surface-container-lowest/90 backdrop-blur-md px-gutter-lg py-gutter-sm shadow-md">
+        <div class="flex items-center gap-gutter-sm">
+          <div class="w-9 h-9 rounded-full bg-light-secondary-container text-light-on-secondary-container flex items-center justify-center shadow-sm">
+            <span class="material-symbols-outlined text-title-md" aria-hidden="true" style="font-variation-settings: &#39;FILL&#39; 1;">inventory_2</span>
+          </div>
+          <span class="font-headline text-headline-md text-light-on-surface" data-design-text-token="headline-md">Icon Packs</span>
+        </div>
+        <button data-component-id="button-with-icon" data-component-type="button" data-component-variant="with-icon" type="button" class="inline-flex items-center gap-gutter-xs rounded-full bg-light-primary text-light-on-primary px-gutter-lg py-gutter-sm shadow-sm transition-transform duration-pill-spring ease-pill-spring hover:bg-light-primary-container active:scale-95">
+          <span class="material-symbols-outlined text-label-lg" aria-hidden="true">upload_file</span>
+          <span class="font-label text-label-lg" data-design-text-token="label-lg">Import .zip</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Floating Pill Searchbar -->
+    <section aria-label="Search icon packs">
+      <form data-component-id="searchbar-standard" data-component-type="searchbar" data-component-variant="standard" role="search" class="w-full flex items-center gap-gutter-sm rounded-full bg-light-surface-container-lowest px-gutter-lg py-gutter-sm shadow-md">
+        <input id="pack-search" type="search" aria-label="Search packs, apps, or glyphs" placeholder="Search packs, apps, or appfilter..." class="w-full bg-transparent border-0 p-0 font-body text-body-md text-light-on-surface placeholder:text-light-on-surface-variant focus:ring-0">
+        <button type="submit" aria-label="Submit search" class="w-9 h-9 rounded-full bg-light-surface-container-low text-light-on-surface inline-flex items-center justify-center shrink-0 hover:bg-light-surface-container">
+          <span class="material-symbols-outlined text-title-md" aria-hidden="true">search</span>
+        </button>
+      </form>
+    </section>
+
+    <!-- Filter Chips -->
+    <section aria-label="Pack filters" class="flex items-center gap-gutter-sm overflow-x-auto pb-gutter-xs">
+      <button data-component-id="chip-filter-active" data-component-type="chip" data-component-variant="filter" aria-pressed="true" type="button" class="inline-flex items-center justify-center rounded-full bg-light-primary text-light-on-primary px-gutter-lg py-gutter-sm shadow-sm shrink-0">
+        <span class="font-label text-label-lg" data-design-text-token="label-lg">All (4)</span>
+      </button>
+      <button data-component-id="chip-action" data-component-type="chip" data-component-variant="filter" aria-pressed="false" type="button" class="inline-flex items-center justify-center rounded-full bg-light-surface-container-lowest text-light-on-surface px-gutter-lg py-gutter-sm shadow-sm shrink-0">
+        <span class="font-label text-label-lg" data-design-text-token="label-lg">Installed</span>
+      </button>
+      <button data-component-id="chip-action" data-component-type="chip" data-component-variant="filter" aria-pressed="false" type="button" class="inline-flex items-center justify-center rounded-full bg-light-surface-container-lowest text-light-on-surface px-gutter-lg py-gutter-sm shadow-sm shrink-0">
+        <span class="font-label text-label-lg" data-design-text-token="label-lg">Imported .zip</span>
+      </button>
+      <button data-component-id="chip-action" data-component-type="chip" data-component-variant="filter" aria-pressed="false" type="button" class="inline-flex items-center justify-center rounded-full bg-light-surface-container-lowest text-light-on-surface px-gutter-lg py-gutter-sm shadow-sm shrink-0">
+        <span class="font-label text-label-lg" data-design-text-token="label-lg">Unmatched (16)</span>
+      </button>
+    </section>
+
+    <!-- Fallback Priority Soft-Pill -->
+    <section aria-label="Fallback priority">
+      <div class="rounded-full bg-light-surface-container-low px-gutter-lg py-gutter-md flex items-center justify-between gap-gutter-sm">
+        <div class="flex items-center gap-gutter-sm min-w-0">
+          <span class="material-symbols-outlined text-title-md text-light-primary shrink-0" aria-hidden="true">swap_vert</span>
+          <span class="font-body text-body-md text-light-on-surface truncate" data-design-text-token="body-md">Priority: Candy Pebbles → Velvet Noir</span>
+        </div>
+        <button type="button" class="rounded-full bg-light-surface-container-lowest px-gutter-md py-gutter-xs shadow-sm shrink-0">
+          <span class="font-label text-label-sm text-light-primary" data-design-text-token="label-sm">Edit Order</span>
+        </button>
+      </div>
+    </section>
+
+    <!-- Installed & Imported Packs List -->
+    <section aria-label="Icon packs" class="flex flex-col gap-gutter-lg">
+      <article data-component-id="card-action" data-component-type="card" data-component-variant="action" class="rounded-xl bg-light-surface-container-lowest p-gutter-lg shadow-md flex flex-col gap-gutter-md">
+        <div class="flex items-center gap-gutter-md">
+          <img src="MASCOT_PNG" alt="Candy Pebbles icon pack preview" class="w-16 h-16 rounded-md object-cover shrink-0">
+          <div class="flex flex-col gap-gutter-xs min-w-0 flex-1">
+            <div class="flex items-center justify-between gap-gutter-sm">
+              <h3 class="font-title text-title-md text-light-on-surface" data-design-text-token="title-md">Candy Pebbles</h3>
+              <span class="rounded-full bg-light-surface-container-low px-gutter-sm py-gutter-xs font-label text-label-sm text-success" data-design-text-token="label-sm">96% match</span>
+            </div>
+            <p class="font-mono text-mono-sm text-light-on-surface-variant" data-design-text-token="mono-sm">v2.4 · 1,420 icons · Mina Studio</p>
+          </div>
+        </div>
+        <footer class="flex items-center justify-between gap-gutter-sm">
+          <span class="font-body text-body-md text-light-on-surface-variant" data-design-text-token="body-md">Icon Pack API · appfilter.xml</span>
+          <button type="button" class="rounded-full bg-light-primary text-light-on-primary px-gutter-lg py-gutter-sm shadow-sm">
+            <span class="font-label text-label-lg" data-design-text-token="label-lg">Open Pack</span>
+          </button>
+        </footer>
+      </article>
+
+      <article data-component-id="card-action" data-component-type="card" data-component-variant="action" class="rounded-xl bg-light-surface-container-lowest p-gutter-lg shadow-md flex flex-col gap-gutter-md">
+        <div class="flex items-center gap-gutter-md">
+          <img src="https://lh3.googleusercontent.com/aida/ALJJyrASZnUbLeZ3EjY-3UhLNadwkkwryFvQLN5a2HvL9GaWR3uKVvJMlAuu99jqhsUygvuLkyWpzYX55VJDP96cQfaAxcyJ9eD_MJ0XpZiY7EUT0wh661QTPYZJfkjbXwm03lLaLby8Krz_uXyhkig4tM8_9NpZX2OseRm_p9rvDFQd69B9FF1hWYx_15Wa9RphTn6gcbb5kdiSHwUlS4IEnAcHDjIXmcne0CDdIQj9_aqnncNuMUdeMzx61_U" alt="Velvet Noir icon pack preview" class="w-16 h-16 rounded-md object-cover shrink-0">
+          <div class="flex flex-col gap-gutter-xs min-w-0 flex-1">
+            <div class="flex items-center justify-between gap-gutter-sm">
+              <h3 class="font-title text-title-md text-light-on-surface" data-design-text-token="title-md">Velvet Noir</h3>
+              <span class="rounded-full bg-light-surface-container-low px-gutter-sm py-gutter-xs font-label text-label-sm text-light-primary" data-design-text-token="label-sm">84% match</span>
+            </div>
+            <p class="font-mono text-mono-sm text-light-on-surface-variant" data-design-text-token="mono-sm">v1.8 · 980 icons · Kuro Icons</p>
+          </div>
+        </div>
+        <footer class="flex items-center justify-between gap-gutter-sm">
+          <span class="font-body text-body-md text-light-on-surface-variant" data-design-text-token="body-md">Imported .zip · Fallback #2</span>
+          <button type="button" class="rounded-full bg-light-surface-container text-light-on-surface px-gutter-lg py-gutter-sm">
+            <span class="font-label text-label-lg" data-design-text-token="label-lg">Browse</span>
+          </button>
+        </footer>
+      </article>
+
+      <article data-component-id="card-action" data-component-type="card" data-component-variant="action" class="rounded-xl bg-light-surface-container-lowest p-gutter-lg shadow-sm flex flex-col gap-gutter-md">
+        <div class="flex items-center justify-between gap-gutter-sm">
+          <div>
+            <h3 class="font-title text-title-md text-light-on-surface" data-design-text-token="title-md">Unmatched Apps Report</h3>
+            <p class="font-body text-body-md text-light-on-surface-variant" data-design-text-token="body-md">16 apps need custom icons or a pack request</p>
+          </div>
+          <button type="button" class="rounded-full bg-light-surface-container px-gutter-lg py-gutter-sm shrink-0">
+            <span class="font-label text-label-lg text-light-primary" data-design-text-token="label-lg">Request List</span>
+          </button>
+        </div>
+      </article>
+    </section>
+
+    <!-- Floating Bottom Pill Navigation -->
+    <nav aria-label="Main navigation" class="fixed bottom-4 left-0 right-0 z-30 max-w-md mx-auto px-page-margin">
+      <div class="flex items-center justify-between rounded-full bg-light-surface-container-lowest/95 backdrop-blur-md px-gutter-md py-gutter-sm shadow-lg">
+        <a href="#home" class="flex flex-col items-center justify-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded-full text-light-on-surface-variant hover:text-light-on-surface">
+          <span class="material-symbols-outlined text-headline-md" aria-hidden="true">home</span>
+          <span class="font-label text-label-sm" data-design-text-token="label-sm">Home</span>
+        </a>
+        <a href="#packs" aria-current="page" class="flex flex-col items-center justify-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded-full text-light-primary">
+          <span class="material-symbols-outlined text-headline-md" aria-hidden="true" style="font-variation-settings: &#39;FILL&#39; 1;">inventory_2</span>
+          <span class="w-1.5 h-1.5 rounded-full bg-light-primary"></span>
+        </a>
+        <a href="#create" aria-label="Create icon" class="flex items-center justify-center gap-gutter-xs rounded-full bg-light-primary text-light-on-primary px-gutter-lg py-gutter-md -mt-gutter-lg shadow-lg transition-transform duration-pill-spring ease-pill-spring hover:bg-light-primary-container active:scale-95">
+          <span class="material-symbols-outlined text-headline-md" aria-hidden="true">add</span>
+          <span class="font-label text-label-lg" data-design-text-token="label-lg">Create</span>
+        </a>
+        <a href="#apply" class="flex flex-col items-center justify-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded-full text-light-on-surface-variant hover:text-light-on-surface">
+          <span class="material-symbols-outlined text-headline-md" aria-hidden="true">rocket_launch</span>
+          <span class="font-label text-label-sm" data-design-text-token="label-sm">Apply</span>
+        </a>
+        <a href="#settings" class="flex flex-col items-center justify-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded-full text-light-on-surface-variant hover:text-light-on-surface">
+          <span class="material-symbols-outlined text-headline-md" aria-hidden="true">settings</span>
+          <span class="font-label text-label-sm" data-design-text-token="label-sm">Settings</span>
+        </a>
+      </div>
+    </nav>
+
+  </div>
+
+
+</body></html>

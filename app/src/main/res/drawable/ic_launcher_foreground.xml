@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Subtle shadow pill -->
+    <path
+        android:pathData="M42,38h24a18,18 0,0 1,18 18v0a18,18 0,0 1,-18 18h-24a18,18 0,0 1,-18 -18v0a18,18 0,0 1,18 -18z"
+        android:fillColor="#28001A5C" />
+    <!-- Floating capsule pill tilted playfully -->
+    <group
+        android:pivotX="54"
+        android:pivotY="54"
+        android:rotation="-12">
+        <path
+            android:pathData="M41,37h26a17,17 0,0 1,17 17v0a17,17 0,0 1,-17 17h-26a17,17 0,0 1,-17 -17v0a17,17 0,0 1,17 -17z"
+            android:fillColor="#FFFFFF" />
+        <!-- Inner pill highlight stroke -->
+        <path
+            android:pathData="M41,40h26a14,14 0,0 1,14 14v0a14,14 0,0 1,-14 14h-26a14,14 0,0 1,-14 -14v0a14,14 0,0 1,14 -14z"
+            android:fillColor="#EDF1FF" />
+        <!-- Cobalt dot / left pebble accent -->
+        <path
+            android:pathData="M43,54m-6,0a6,6 0,1 0,12 0a6,6 0,1 0,-12 0"
+            android:fillColor="#2563EB" />
+        <!-- Amber right pill bar -->
+        <path
+            android:pathData="M56,49h10a5,5 0,0 1,5 5v0a5,5 0,0 1,-5 5h-10a5,5 0,0 1,-5 -5v0a5,5 0,0 1,5 -5z"
+            android:fillColor="#FEA619" />
+    </group>
+    <!-- 4-point sparkle top right -->
+    <path
+        android:pathData="M71,24 C71.8,29 73,30.2 78,31 C73,31.8 71.8,33 71,38 C70.2,33 69,31.8 64,31 C69,30.2 70.2,29 71,24 Z"
+        android:fillColor="#FFFFFF" />
+    <!-- Mini sparkle bottom left -->
+    <path
+        android:pathData="M34,69 C34.5,72 35,72.5 38,73 C35,73.5 34.5,74 34,77 C33.5,74 33,73.5 30,73 C33,72.5 33.5,72 34,69 Z"
+        android:fillColor="#FFF1F6" />
+</vector>

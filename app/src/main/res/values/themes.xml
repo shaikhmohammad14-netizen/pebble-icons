@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.PebbleIcons" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/pebble_bg_light</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+    </style>
+
+    <style name="Theme.PebbleIcons.Splash" parent="Theme.SplashScreen">
+        <item name="windowSplashScreenBackground">@color/pebble_bg_light</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/ic_launcher_foreground</item>
+        <item name="postSplashScreenTheme">@style/Theme.PebbleIcons</item>
+    </style>
+
+    <color name="pebble_bg_light">#FAF8FF</color>
+    <color name="pebble_bg_dark">#11131B</color>
+</resources>
