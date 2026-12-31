@@ -798,6 +798,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 versionName = versionName.ifBlank { "1.0.0" },
                 versionCode = ((System.currentTimeMillis() / 1000L) % 100_000L).toInt().coerceAtLeast(1),
                 styles = targets,
+                allActivitiesByPackage = appScanner.allActivitiesByPackage,
                 onProgress = { p, msg ->
                     _uiState.update {
                         it.copy(apkExportState = it.apkExportState.copy(running = true, progress = p, status = msg))

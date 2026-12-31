@@ -38,6 +38,7 @@ object BinaryXmlWriter {
     private const val RES_XML_END_NAMESPACE_TYPE = 0x0101
     private const val RES_XML_START_ELEMENT_TYPE = 0x0102
     private const val RES_XML_END_ELEMENT_TYPE = 0x0103
+    private const val RES_XML_CDATA_TYPE = 0x0104
 
     data class XmlAttr(
         val namespace: String? = null,
@@ -52,6 +53,7 @@ object BinaryXmlWriter {
         val tag: String,
         val attrs: List<XmlAttr> = emptyList(),
         val children: List<Node> = emptyList(),
+        val text: String? = null,
     )
 
     fun encode(root: Node, useAndroidNamespace: Boolean = true): ByteArray {
@@ -92,6 +94,7 @@ object BinaryXmlWriter {
                 addString(attr.name)
                 if (attr.rawString != null) addString(attr.rawString)
             }
+            if (!node.text.isNullOrEmpty()) addString(node.text)
             for (child in node.children) collectStrings(child)
         }
         collectStrings(root)
@@ -160,6 +163,21 @@ object BinaryXmlWriter {
                 startBuf.putInt(data)
             }
             bodyOut.write(startBuf.array())
+
+            if (!node.text.isNullOrEmpty()) {
+                val cdataBuf = ByteBuffer.allocate(28).order(ByteOrder.LITTLE_ENDIAN)
+                cdataBuf.putShort(RES_XML_CDATA_TYPE.toShort())
+                cdataBuf.putShort(16.toShort())
+                cdataBuf.putInt(28)
+                cdataBuf.putInt(myLine)
+                cdataBuf.putInt(-1) // comment
+                cdataBuf.putInt(stringIndex[node.text]!!)
+                cdataBuf.putShort(8.toShort()) // Res_value.size
+                cdataBuf.put(0.toByte()) // res0
+                cdataBuf.put(0.toByte()) // TYPE_NULL
+                cdataBuf.putInt(0)
+                bodyOut.write(cdataBuf.array())
+            }
 
             for (child in node.children) writeNode(child)
 

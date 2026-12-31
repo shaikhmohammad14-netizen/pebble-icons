@@ -243,13 +243,16 @@ object IconRenderer {
         val activeLayers = if (layers.isEmpty()) defaultLayers(style.packageName) else layers.sortedBy { it.sortOrder }
 
         val colors = parseColorsCsv(style.backdropColorsCsv)
-        val inset = if (style.backdropType == "TRANSPARENT") size * 0.06f else size * 0.08f
+        val hasBackdrop = style.backdropType != "TRANSPARENT" && style.shapeType != "ORIGINAL"
+        // Keep backdrop artwork inside a 10% breathing margin so shadows, outlines,
+        // and corners never clip against drawable bounds or launcher masks.
+        val inset = if (hasBackdrop) size * 0.10f else size * 0.08f
         val rect = RectF(inset, inset, size - inset, size - inset)
         val radius = when (style.shapeType) {
             "ROUNDED" -> rect.width() * 0.20f
             "CIRCLE" -> rect.width() * 0.5f
             "TEARDROP" -> rect.width() * 0.5f
-            else -> rect.width() * 0.29f // PEBBLE / ORIGINAL
+            else -> rect.width() * 0.28f // PEBBLE
         }
         val cardPath = Path().apply {
             if (style.shapeType == "TEARDROP") {
@@ -273,37 +276,35 @@ object IconRenderer {
             return output
         }
 
-        // Drop shadow underneath backdrop or glyph
-        if (style.dropShadow > 0.01f && !backgroundOnly) {
+        // Drop shadow kept safely inside outer margin
+        if (style.dropShadow > 0.01f && !backgroundOnly && hasBackdrop) {
             val shadowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 color = Color.argb(
-                    (style.dropShadow * 115).toInt().coerceIn(0, 140),
+                    (style.dropShadow * 105).toInt().coerceIn(0, 125),
                     Color.red(colors.first()),
                     Color.green(colors.first()),
                     Color.blue(colors.first()),
                 )
-                maskFilter = BlurMaskFilter(max(4f, size * 0.055f * style.dropShadow), BlurMaskFilter.Blur.NORMAL)
+                maskFilter = BlurMaskFilter(max(2f, size * 0.04f * style.dropShadow), BlurMaskFilter.Blur.NORMAL)
             }
-            if (style.backdropType != "TRANSPARENT") {
-                canvas.save()
-                canvas.translate(0f, size * 0.03f)
-                canvas.drawPath(cardPath, shadowPaint)
-                canvas.restore()
-            }
+            canvas.save()
+            canvas.translate(0f, size * 0.02f)
+            canvas.drawPath(cardPath, shadowPaint)
+            canvas.restore()
         }
 
         for (layer in activeLayers) {
             if (!layer.visible || layer.opacity <= 0.01f) continue
             val mode = toPorterDuffMode(layer.blendModeName)
             when (layer.kind) {
-                "BACKDROP" -> if (!foregroundOnly && style.backdropType != "TRANSPARENT") {
+                "BACKDROP" -> if (!foregroundOnly && hasBackdrop) {
                     canvas.save()
                     canvas.clipPath(cardPath)
                     drawBackdrop(canvas, rect, style, colors, layer.opacity)
                     canvas.restore()
                 }
                 "GLYPH" -> if (!backgroundOnly) {
-                    if (style.backdropType != "TRANSPARENT") {
+                    if (hasBackdrop) {
                         canvas.save()
                         canvas.clipPath(cardPath)
                         drawGlyphContent(canvas, style, sourceBitmap, size, layer.opacity, mode)
@@ -312,13 +313,13 @@ object IconRenderer {
                         drawGlyphContent(canvas, style, sourceBitmap, size, layer.opacity, mode)
                     }
                 }
-                "HIGHLIGHT" -> if (!foregroundOnly && style.backdropType != "TRANSPARENT") {
+                "HIGHLIGHT" -> if (!foregroundOnly && hasBackdrop) {
                     canvas.save()
                     canvas.clipPath(cardPath)
-                    drawHighlights(canvas, rect, radius, style, layer.opacity)
+                    drawHighlights(canvas, rect, cardPath, style, layer.opacity)
                     canvas.restore()
                 }
-                "GRAIN" -> if (!foregroundOnly && style.noiseGrain > 0.01f && style.backdropType != "TRANSPARENT") {
+                "GRAIN" -> if (!foregroundOnly && style.noiseGrain > 0.01f && hasBackdrop) {
                     canvas.save()
                     canvas.clipPath(cardPath)
                     drawNoiseGrain(canvas, rect, style.noiseGrain * layer.opacity, size)
@@ -327,14 +328,14 @@ object IconRenderer {
             }
         }
 
-        // Crisp outline ring if configured
-        if (!foregroundOnly && style.outlineWidth > 0.005f && style.backdropType != "TRANSPARENT") {
+        // Crisp outline ring following the EXACT shape path (fixes TEARDROP / CIRCLE mismatch).
+        if (!foregroundOnly && style.outlineWidth > 0.005f && hasBackdrop) {
             val strokePx = max(1.5f, size * style.outlineWidth * 0.14f)
             val outlinePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 this.style = Paint.Style.STROKE
                 strokeWidth = strokePx
                 color = style.outlineColorHex.toInt()
-                alpha = 180
+                alpha = 185
             }
             val insetRect = RectF(
                 rect.left + strokePx / 2f,
@@ -342,7 +343,16 @@ object IconRenderer {
                 rect.right - strokePx / 2f,
                 rect.bottom - strokePx / 2f,
             )
-            canvas.drawRoundRect(insetRect, radius - strokePx / 2f, radius - strokePx / 2f, outlinePaint)
+            val outlinePath = Path().apply {
+                if (style.shapeType == "TEARDROP") {
+                    val r = insetRect.width() * 0.5f
+                    val corner = (insetRect.width() * 0.12f).coerceAtLeast(1f)
+                    addRoundRect(insetRect, floatArrayOf(r, r, r, r, corner, corner, r, r), Path.Direction.CW)
+                } else {
+                    addRoundRect(insetRect, (radius - strokePx / 2f).coerceAtLeast(0f), (radius - strokePx / 2f).coerceAtLeast(0f), Path.Direction.CW)
+                }
+            }
+            canvas.drawPath(outlinePath, outlinePaint)
         }
 
         return output
@@ -450,18 +460,18 @@ object IconRenderer {
     private fun drawHighlights(
         canvas: Canvas,
         rect: RectF,
-        radius: Float,
+        cardPath: Path,
         style: IconStyle,
         opacity: Float,
     ) {
         if (style.innerGlow > 0.01f) {
             val glowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 this.style = Paint.Style.STROKE
-                strokeWidth = max(4f, rect.width() * 0.12f)
-                color = Color.argb((style.innerGlow * opacity * 145).toInt().coerceIn(0, 200), 255, 255, 255)
-                maskFilter = BlurMaskFilter(max(3f, rect.width() * 0.06f), BlurMaskFilter.Blur.NORMAL)
+                strokeWidth = max(4f, rect.width() * 0.11f)
+                color = Color.argb((style.innerGlow * opacity * 140).toInt().coerceIn(0, 195), 255, 255, 255)
+                maskFilter = BlurMaskFilter(max(3f, rect.width() * 0.055f), BlurMaskFilter.Blur.NORMAL)
             }
-            canvas.drawRoundRect(rect, radius, radius, glowPaint)
+            canvas.drawPath(cardPath, glowPaint)
         }
         if (style.bevelHighlight > 0.01f) {
             val topGloss = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -563,8 +573,9 @@ object IconRenderer {
             val fm = textPaint.fontMetrics
             canvas.drawText(glyphSymbol, 0f, -(fm.ascent + fm.descent) / 2f, textPaint)
         } else if (sourceBitmap != null && !sourceBitmap.isRecycled) {
-            val drawSize = size * style.glyphScale
-            val dst = RectF(-drawSize / 2f, -drawSize / 2f, drawSize / 2f, drawSize / 2f)
+            val drawSize = size * style.glyphScale.coerceIn(0.20f, 0.96f)
+            val fit = IconBoundsMath.fitCenteredAtOrigin(sourceBitmap.width, sourceBitmap.height, drawSize)
+            val dst = RectF(fit.left, fit.top, fit.right, fit.bottom)
             canvas.drawBitmap(sourceBitmap, null, dst, paint)
         } else {
             val fallbackText = style.appLabel.take(1).uppercase().ifEmpty { "P" }

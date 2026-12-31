@@ -81,8 +81,14 @@ object ResourcesArscWriter {
         val typePool = BinaryXmlWriter.buildUtf16StringPool(typeNames)
         val keyPool = BinaryXmlWriter.buildUtf16StringPool(keyStrings)
 
+        // CRITICAL FIX: ACONFIGURATION_DENSITY_NONE (0xFFFF = nodpi).
+        // Previously density was left at 0 (DENSITY_DEFAULT = 160 dpi mdpi), causing
+        // Android on high-DPI phones (e.g. Vivo V70 Elite ~480-560 dpi) to upscale
+        // every 256px PNG by 3x-3.5x and crop everything except the top-left corner.
+        val densityNone = 0xFFFF
+
         val typeChunksOut = ByteArrayOutputStream()
-        fun writeType(typeId: Int, entries: List<ResourceEntry>) {
+        fun writeType(typeId: Int, entries: List<ResourceEntry>, density: Int = 0) {
             // ResTable_typeSpec (headerSize = 16)
             val specSize = 16 + entries.size * 4
             val specBuf = ByteBuffer.allocate(specSize).order(ByteOrder.LITTLE_ENDIAN)
@@ -111,9 +117,15 @@ object ResourcesArscWriter {
             typeBuf.putShort(0.toShort()) // reserved
             typeBuf.putInt(entries.size)
             typeBuf.putInt(entriesStart)
-            // 64-byte ResTable_config (size=64, rest zeros = default config matching all devices)
-            typeBuf.putInt(64)
-            typeBuf.put(ByteArray(60))
+            // 64-byte ResTable_config:
+            //   offset 0..3   : size = 64
+            //   offset 4..11  : imsi, locale = 0
+            //   offset 12..13 : orientation, touchscreen = 0
+            //   offset 14..15 : density (uint16 LE) = 0xFFFF for nodpi drawables, 0 for default
+            val config = ByteBuffer.allocate(64).order(ByteOrder.LITTLE_ENDIAN)
+            config.putInt(0, 64)
+            config.putShort(14, density.toShort())
+            typeBuf.put(config.array())
             // Offsets
             for (i in entries.indices) typeBuf.putInt(i * 16)
             // Entries
@@ -129,9 +141,9 @@ object ResourcesArscWriter {
             typeChunksOut.write(typeBuf.array())
         }
 
-        writeType(1, drawables)
-        writeType(2, xmls)
-        writeType(3, strings)
+        writeType(1, drawables, density = densityNone)
+        writeType(2, xmls, density = 0)
+        writeType(3, strings, density = 0)
 
         val typeChunks = typeChunksOut.toByteArray()
         val pkgHeaderSize = 288

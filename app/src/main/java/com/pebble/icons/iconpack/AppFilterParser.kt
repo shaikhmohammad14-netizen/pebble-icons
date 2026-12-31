@@ -109,10 +109,14 @@ object AppFilterParser {
     fun buildAppFilterXml(items: List<Pair<String, String>>): String = buildString {
         appendLine("""<?xml version="1.0" encoding="utf-8"?>""")
         appendLine("<resources>")
+        appendLine("""    <scale factor="1.0" />""")
+        val seen = HashSet<String>()
         items.forEach { (component, drawable) ->
-            val safeComp = escapeXml(component)
-            val safeDraw = escapeXml(drawable)
-            appendLine("""    <item component="$safeComp" drawable="$safeDraw" />""")
+            if (component.isNotBlank() && drawable.isNotBlank() && seen.add(component.lowercase())) {
+                val safeComp = escapeXml(component)
+                val safeDraw = escapeXml(drawable)
+                appendLine("""    <item component="$safeComp" drawable="$safeDraw" />""")
+            }
         }
         appendLine("</resources>")
     }

@@ -66,6 +66,7 @@ class RealApkPackBuilder(private val context: Context) {
         versionName: String,
         versionCode: Int,
         styles: List<IconStyle>,
+        allActivitiesByPackage: Map<String, List<String>> = emptyMap(),
         onProgress: (Float, String) -> Unit,
     ): Result<ApkExportResult> = withContext(Dispatchers.IO) {
         runCatching {
@@ -80,6 +81,7 @@ class RealApkPackBuilder(private val context: Context) {
             val iconPngs = LinkedHashMap<String, ByteArray>()
             val filterItems = mutableListOf<Pair<String, String>>()
             val usedSlugs = HashSet<String>()
+            val seenComponents = HashSet<String>()
 
             styles.forEachIndexed { idx, style ->
                 val baseSlug = IconMatcher.toDrawableSlug(style.appLabel)
@@ -93,14 +95,20 @@ class RealApkPackBuilder(private val context: Context) {
                 if (file != null) {
                     val bmp = BitmapFactory.decodeFile(file.absolutePath)
                     if (bmp != null) {
-                        val resized = if (bmp.width > 256 || bmp.height > 256) {
-                            Bitmap.createScaledBitmap(bmp, 256, 256, true)
-                        } else bmp
-                        val baos = ByteArrayOutputStream()
-                        resized.compress(Bitmap.CompressFormat.PNG, 100, baos)
-                        iconPngs[slug] = baos.toByteArray()
-                        val act = style.activityName.ifBlank { "${style.packageName}.MainActivity" }
-                        filterItems += "ComponentInfo{${style.packageName}/$act}" to slug
+                        // Preserve aspect ratio & full alpha transparency inside a clean 256x256 nodpi canvas.
+                        iconPngs[slug] = fitBitmapToSquarePng(bmp, targetPx = 256)
+                        val mappedActivities = LinkedHashSet<String>()
+                        val primary = com.pebble.icons.data.normalizeActivityName(style.packageName, style.activityName)
+                        mappedActivities += primary
+                        allActivitiesByPackage[style.packageName].orEmpty().forEach { act ->
+                            mappedActivities += com.pebble.icons.data.normalizeActivityName(style.packageName, act)
+                        }
+                        mappedActivities.forEach { act ->
+                            val comp = "ComponentInfo{${style.packageName}/$act}"
+                            if (seenComponents.add(comp.lowercase())) {
+                                filterItems += comp to slug
+                            }
+                        }
                     }
                 }
                 if (idx % 5 == 0) {
@@ -186,6 +194,18 @@ class RealApkPackBuilder(private val context: Context) {
         context.startActivity(intent)
     }
 
+    private fun fitBitmapToSquarePng(source: Bitmap, targetPx: Int): ByteArray {
+        val outBmp = Bitmap.createBitmap(targetPx, targetPx, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(outBmp)
+        val fit = com.pebble.icons.render.IconBoundsMath.fitCenter(source.width, source.height, targetPx.toFloat(), insetFraction = 0f)
+        val dst = RectF(fit.left, fit.top, fit.right, fit.bottom)
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+        canvas.drawBitmap(source, null, dst, paint)
+        val baos = ByteArrayOutputStream()
+        outBmp.compress(Bitmap.CompressFormat.PNG, 100, baos)
+        return baos.toByteArray()
+    }
+
     private fun renderPackLogoPng(packName: String): ByteArray {
         val size = 192
         val bmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
@@ -193,18 +213,19 @@ class RealApkPackBuilder(private val context: Context) {
         val bg = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             shader = LinearGradient(0f, 0f, size.toFloat(), size.toFloat(), 0xFF004AC6.toInt(), 0xFFC8297D.toInt(), Shader.TileMode.CLAMP)
         }
-        c.drawRoundRect(RectF(10f, 10f, size - 10f, size - 10f), 50f, 50f, bg)
+        // Keep logo inside safe margin (10% inset) so no launcher mask clips the emblem.
+        c.drawRoundRect(RectF(20f, 20f, size - 20f, size - 20f), 46f, 46f, bg)
         val pill = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE }
-        c.drawRoundRect(RectF(44f, 64f, size - 44f, size - 64f), 32f, 32f, pill)
+        c.drawRoundRect(RectF(48f, 68f, size - 48f, size - 68f), 28f, 28f, pill)
         val dot = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFFEA619.toInt() }
-        c.drawCircle(76f, size / 2f, 15f, dot)
+        c.drawCircle(76f, size / 2f, 13f, dot)
         val txt = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = 0xFF004AC6.toInt()
-            textSize = 36f
+            textSize = 32f
             isFakeBoldText = true
             textAlign = Paint.Align.CENTER
         }
-        c.drawText(packName.take(1).uppercase().ifEmpty { "P" }, 122f, size / 2f + 12f, txt)
+        c.drawText(packName.take(1).uppercase().ifEmpty { "P" }, 118f, size / 2f + 11f, txt)
         val out = ByteArrayOutputStream()
         bmp.compress(Bitmap.CompressFormat.PNG, 100, out)
         return out.toByteArray()
@@ -343,14 +364,22 @@ class RealApkPackBuilder(private val context: Context) {
         }
 
         private fun buildBinaryAppFilter(items: List<Pair<String, String>>): ByteArray {
-            val children = items.map { (comp, slug) ->
-                BinaryXmlWriter.Node(
-                    tag = "item",
-                    attrs = listOf(
-                        BinaryXmlWriter.XmlAttr(null, "component", 0, comp, BinaryXmlWriter.TYPE_STRING),
-                        BinaryXmlWriter.XmlAttr(null, "drawable", 0, slug, BinaryXmlWriter.TYPE_STRING),
-                    ),
-                )
+            val children = mutableListOf<BinaryXmlWriter.Node>()
+            children += BinaryXmlWriter.Node(
+                tag = "scale",
+                attrs = listOf(BinaryXmlWriter.XmlAttr(null, "factor", 0, "1.0", BinaryXmlWriter.TYPE_STRING)),
+            )
+            val seen = HashSet<String>()
+            items.forEach { (comp, slug) ->
+                if (comp.isNotBlank() && slug.isNotBlank() && seen.add(comp.lowercase())) {
+                    children += BinaryXmlWriter.Node(
+                        tag = "item",
+                        attrs = listOf(
+                            BinaryXmlWriter.XmlAttr(null, "component", 0, comp, BinaryXmlWriter.TYPE_STRING),
+                            BinaryXmlWriter.XmlAttr(null, "drawable", 0, slug, BinaryXmlWriter.TYPE_STRING),
+                        ),
+                    )
+                }
             }
             return BinaryXmlWriter.encode(BinaryXmlWriter.Node("resources", children = children), useAndroidNamespace = false)
         }
@@ -362,7 +391,7 @@ class RealApkPackBuilder(private val context: Context) {
                     attrs = listOf(BinaryXmlWriter.XmlAttr(null, "title", 0, "Pebble Icons", BinaryXmlWriter.TYPE_STRING)),
                 ),
             )
-            slugs.forEach { slug ->
+            slugs.distinct().sorted().forEach { slug ->
                 children += BinaryXmlWriter.Node(
                     tag = "item",
                     attrs = listOf(BinaryXmlWriter.XmlAttr(null, "drawable", 0, slug, BinaryXmlWriter.TYPE_STRING)),
@@ -376,7 +405,7 @@ class RealApkPackBuilder(private val context: Context) {
                 BinaryXmlWriter.Node(
                     tag = "string-array",
                     attrs = listOf(BinaryXmlWriter.XmlAttr(null, "name", 0, "icon_pack", BinaryXmlWriter.TYPE_STRING)),
-                    children = slugs.map { BinaryXmlWriter.Node("item") },
+                    children = slugs.distinct().sorted().map { slug -> BinaryXmlWriter.Node("item", text = slug) },
                 ),
             )
             return BinaryXmlWriter.encode(BinaryXmlWriter.Node("resources", children = children), useAndroidNamespace = false)
